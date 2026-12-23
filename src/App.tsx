@@ -6,6 +6,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
+import { Analytics } from '@vercel/analytics/react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 
@@ -155,6 +156,7 @@ const App: React.FC = () => {
           <Footer />
         </div>
       </Router>
+      <Analytics />
     </LanguageProvider>
   </AuthProvider>
   </ThemeProvider>
