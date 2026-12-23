@@ -74,25 +74,49 @@ export interface ErrorAlertData {
   additionalContext?: string;
 }
 
+const ERROR_ALERT_SENT_KEY = 'pakimei-error-alert-sent';
+const BOT_USER_AGENT_REGEX = /bot|crawler|spider|crawling|slurp|duckduckbot|baiduspider|yandex|bingpreview|facebookexternalhit|facebot|twitterbot|linkedinbot|headlesschrome|lighthouse|pagespeed|phantomjs|puppeteer|playwright|selenium/i;
+let errorAlertSentInMemory = false;
+
 export const sendErrorAlertEmail = async (data: ErrorAlertData) => {
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (BOT_USER_AGENT_REGEX.test(userAgent)) {
+    return;
+  }
+
+  if (errorAlertSentInMemory) {
+    return;
+  }
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage.getItem(ERROR_ALERT_SENT_KEY)) {
+      errorAlertSentInMemory = true;
+      return;
+    }
+  } catch {
+    // Fall back to in-memory guard if sessionStorage is unavailable
+  }
+
   const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-  const templateId = import.meta.env.VITE_EMAILJS_ERROR_TEMPLATE_ID || import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+  const templateId = import.meta.env.VITE_EMAILJS_ERROR_TEMPLATE_ID;
   const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
   const adminEmail = 'sheikhnayab@gmail.com';
 
-  console.log('--- EmailJS Error Alert Debug Info ---');
-  console.log('Service ID:', serviceId ? 'Present' : 'MISSING');
-  console.log('Template ID (Error):', templateId ? 'Present' : 'MISSING');
-  console.log('Public Key:', publicKey ? 'Present' : 'MISSING');
-
   if (!serviceId || !templateId || !publicKey) {
-    console.error('EmailJS system environment variables are not loaded; skipping remote error email dispatch.');
+    console.warn('EmailJS error alert template is not configured; skipping remote error email dispatch.');
     return;
+  }
+
+  errorAlertSentInMemory = true;
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(ERROR_ALERT_SENT_KEY, '1');
+    }
+  } catch {
+    // In-memory guard remains active for this page load
   }
 
   const templateParams = {
     to_email: adminEmail,
-    // Custom error fields for a modern dedicated error template
     error_type: data.errorType,
     error_message: data.errorMessage,
     error_stack: data.errorStack || 'N/A',
@@ -100,22 +124,6 @@ export const sendErrorAlertEmail = async (data: ErrorAlertData) => {
     user_id: data.userId || 'Guest',
     additional_context: data.additionalContext || 'None',
     timestamp: new Date().toISOString(),
-
-    // Fallback translation mappings if they reuse their existing template (VITE_EMAILJS_TEMPLATE_ID)
-    owner_name: `🚨 SYSTEM ERROR ALERT: ${data.errorType.substring(0, 30)}`,
-    phone_model: `Msg: ${data.errorMessage.substring(0, 80)}`,
-    imei: `Context: ${data.additionalContext?.substring(0, 100) || 'Check consoles'}`,
-    city: `User: ${data.userEmail || 'Guest'}`,
-    report_type: 'SYSTEM_ERROR',
-    ref_id: `Stack: ${data.errorStack?.substring(0, 100) || 'N/A'}`,
-    whatsapp: 'Error Tracking System',
-    submission_date: (() => {
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      return `${dd}-${mm}-${yyyy}`;
-    })(),
   };
 
   try {
