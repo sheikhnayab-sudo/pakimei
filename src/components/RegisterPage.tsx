@@ -9,7 +9,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { db } from '../firebase';
-import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, updateDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, query, where, getDocs, doc, writeBatch } from 'firebase/firestore';
+import { sanitizeOptionalHttpsUrl } from '../lib/security';
 import { PAKISTANI_CITIES, PHONE_BRANDS, formatNIC, validateNIC, validateIMEI, formatWhatsAppNumber, validateWhatsAppNumber } from '../constants';
 import { sendConfirmationEmail, sendErrorAlertEmail } from '../services/emailService';
 import { uploadToCloudinary, uploadSelfieToCloudinary } from '../services/cloudinaryService';
@@ -608,7 +609,7 @@ const Register: React.FC = () => {
   const checkDuplicates = async () => {
     const phonesPath = 'phones';
     try {
-      // Check IMEI
+      // Check IMEI on public safe collection
       const imeiQuery = query(collection(db, phonesPath), where('imei', '==', formData.imei));
       const imeiSnap = await getDocs(imeiQuery);
       if (!imeiSnap.empty) {
@@ -616,12 +617,20 @@ const Register: React.FC = () => {
         return false;
       }
 
-      // Check CNIC (Max 2)
-      const nicQuery = query(collection(db, phonesPath), where('nicNumber', '==', formData.nicNumber));
-      const nicSnap = await getDocs(nicQuery);
-      if (nicSnap.size >= 2) {
-        toast.error(t('reg_error_duplicate_nic'));
-        return false;
+      // Check CNIC (Max 2) strictly within current user's own private entries
+      if (currentUser?.uid) {
+        const myPrivateQuery = query(
+          collection(db, 'phonePrivate'),
+          where('userId', '==', currentUser.uid)
+        );
+        const myPrivateSnap = await getDocs(myPrivateQuery);
+        const matchingNicCount = myPrivateSnap.docs.filter(
+          (d) => d.data().nicNumber === formData.nicNumber
+        ).length;
+        if (matchingNicCount >= 2) {
+          toast.error(t('reg_error_duplicate_nic'));
+          return false;
+        }
       }
 
       return true;
@@ -868,35 +877,57 @@ const Register: React.FC = () => {
       console.log('Step 4: Saving to Firestore');
       toast.loading("Entry save ho rahi hai... 💾", { id: statusToast });
       
-      const reportData = {
+      const normalizedCity = String(formData.address?.city || formData.city || 'Unknown').slice(0, 80);
+      const safeAddress = {
+        street: String(formData.address?.street || '').slice(0, 200),
+        town: String(formData.address?.town || '').slice(0, 100),
+        city: normalizedCity,
+      };
+      const safeProofUrl = sanitizeOptionalHttpsUrl(finalProofUrl);
+      const safeSelfieUrl = sanitizeOptionalHttpsUrl(finalSelfieUrl);
+
+      const publicReportData = {
         userId: currentUser.uid,
-        userEmail: currentUser.email,
-        ownerName: formData.ownerName,
+        brand: String(formData.brand || '').slice(0, 60),
+        model: String(formData.model || '').slice(0, 100),
+        color: String(formData.color || '').slice(0, 50),
+        city: normalizedCity,
         imei: formData.imei,
-        brand: formData.brand,
-        model: formData.model,
-        city: formData.address?.city || formData.city,
+        imei2: /^\d{15}$/.test(formData.imei2 || '') ? formData.imei2 : '',
+        reportType: (formData.reportType === 'lost' ? 'lost' : 'stolen') as 'stolen' | 'lost',
+        lossDateTime: String(formData.lossDateTime || '').slice(0, 64),
+        lossLocation: String(formData.lossLocation || '').slice(0, 200),
+        description: String(formData.description || '').slice(0, 2000),
+        hasPoliceReport: (formData.hasPoliceReport === 'yes' ? 'yes' : 'no') as 'yes' | 'no',
+        proofType: (finalProofType === 'police_report' || finalProofType === 'purchase_slip' ? finalProofType : 'box_image') as 'police_report' | 'box_image' | 'purchase_slip',
         status: 'pending' as const,
+        verified: false,
         createdAt: serverTimestamp(),
-        // Support all other optional fields gracefully
-        nicNumber: formData.nicNumber || '',
-        address: formData.address || { street: '', town: '', city: formData.address?.city || formData.city },
-        contactNumber: formData.contactNumber || '',
-        whatsappNumber: formData.whatsappNumber || '',
-        lossDateTime: formData.lossDateTime || '',
-        lossLocation: formData.lossLocation || '',
-        imei2: formData.imei2 || '',
-        color: formData.color || '',
-        reportType: formData.reportType || 'stolen',
-        description: formData.description || '',
-        hasPoliceReport: formData.hasPoliceReport || 'no',
-        proofType: finalProofType || 'box_image',
-        proofImageUrl: finalProofUrl || '',
-        selfieImageUrl: finalSelfieUrl || '',
-        verified: false
       };
 
-      const docRef = await addDoc(collection(db, 'phones'), reportData);
+      const privateReportData = {
+        userId: currentUser.uid,
+        userEmail: currentUser.email || '',
+        ownerName: String(formData.ownerName || '').trim().slice(0, 100),
+        nicNumber: formData.nicNumber || '',
+        address: safeAddress,
+        contactNumber: String(formData.contactNumber || '').slice(0, 25),
+        whatsappNumber: String(formData.whatsappNumber || '').slice(0, 25),
+        selfieImageUrl: safeSelfieUrl,
+        proofImageUrl: safeProofUrl,
+        createdAt: serverTimestamp(),
+      };
+
+      const reportData = {
+        ...publicReportData,
+        ...privateReportData,
+      };
+
+      const docRef = doc(collection(db, 'phones'));
+      const batch = writeBatch(db);
+      batch.set(docRef, publicReportData);
+      batch.set(doc(db, 'phonePrivate', docRef.id), privateReportData);
+      await batch.commit();
       console.log('Step 5: Complete');
       const refId = docRef.id.slice(0, 8).toUpperCase();
 

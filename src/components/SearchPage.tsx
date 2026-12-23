@@ -6,10 +6,11 @@ import { Search as SearchIcon, AlertTriangle, CheckCircle2, ShieldAlert, Smartph
 import { motion } from 'motion/react';
 import toast from 'react-hot-toast';
 import { db } from '../firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { AnimatePresence } from 'motion/react';
 import { formatWhatsAppNumber } from '../constants';
+import { isSafeHttpsUrl, isVerifiedAdmin, maskImeiValue } from '../lib/security';
 import RecoveryModal from './RecoveryModal';
 
 const formatDate = (dateValue: any) => {
@@ -32,21 +33,22 @@ const formatDate = (dateValue: any) => {
   }
 };
 
-const shareOnWhatsApp = (entry: any) => {
-  const waNum = formatWhatsAppNumber(entry.whatsappNumber);
-  const message = 
+const shareOnWhatsApp = (entry: any, includePrivateContact = false) => {
+  const safeImei = includePrivateContact ? entry.imei : maskImeiValue(entry.imei);
+  const waNum = includePrivateContact && entry.whatsappNumber ? formatWhatsAppNumber(entry.whatsappNumber) : '';
+  const contactLine = waNum ? `Agar ye phone unlock hone aaye to owner se rabta karein: +${waNum}\n\n` : '';
+  const message =
     `🚨 *Chori Shuda Phone Alert — PakIMEI*\n\n` +
-    `📱 Phone: ${entry.brand} ${entry.model || 'Hidden'}\n` +
-    `🔢 IMEI: ${entry.imei}\n` +
+    `📱 Phone: ${entry.brand}${includePrivateContact && entry.model ? ' ' + entry.model : ''}\n` +
+    `🔢 IMEI: ${safeImei}\n` +
     `📍 City: ${entry.city || 'N/A'}\n` +
     `📅 Tarikh: ${formatDate(entry.lossDateTime) || 'N/A'}\n\n` +
-    `Agar ye phone unlock hone aaye to ` +
-    `owner se rabta karein: +${waNum}\n\n` +
+    contactLine +
     `🔍 IMEI Check karein:\n` +
     `https://${window.location.hostname}`;
 
   const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
-  window.open(url, '_blank');
+  window.open(url, '_blank', 'noopener,noreferrer');
 };
 
 const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ result, onLogin }) => {
@@ -73,40 +75,12 @@ const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ 
           </div>
         </div>
 
-        {/* COMPLAINANT / OWNER LARGE PHOTO SECTION */}
-        {result.selfieImageUrl && result.selfieImageUrl !== 'uploading' && (
-          <div className="mb-8 p-6 bg-slate-950/70 rounded-2xl border border-red-500/20 flex flex-col md:flex-row items-center gap-6 shadow-xl animate-fade-in">
-            <div 
-              className="relative cursor-pointer group/selfie flex-shrink-0 animate-scale-up"
-              onClick={() => window.open(result.selfieImageUrl, '_blank')}
-              title="View full-size photo"
-            >
-              <img
-                src={result.selfieImageUrl + '?w=400&q=auto&f=auto'}
-                loading="lazy"
-                alt="Complainant"
-                className="w-48 h-48 rounded-2xl object-cover border-4 border-pak-red/60 shadow-2xl transition-transform duration-300 hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-black/45 rounded-2xl flex items-center justify-center opacity-0 group-hover/selfie:opacity-100 transition-opacity duration-200">
-                <Eye size={32} className="text-white" />
-              </div>
-              <div className="absolute -bottom-2 -right-2 bg-red-500 text-slate-950 p-1.5 rounded-full shadow-lg border-2 border-slate-950 flex items-center justify-center w-8 h-8">
-                <Eye size={16} className="stroke-[3]" />
-              </div>
-            </div>
-            <div className="flex-1 text-center md:text-left">
-              <span className="text-xs font-black uppercase tracking-widest text-red-400 bg-red-500/10 border border-red-500/20 px-3 py-1 rounded inline-block mb-3 animate-pulse">
-                👤 COMPLAINANT PHOTO / MUDDAI KI TASVEER
-              </span>
-              <h4 className="font-display font-black text-white/30 text-3xl leading-none italic blurred select-none">
-                Owner info Hidden
-              </h4>
-              <p className="text-sm font-medium text-white/60 mt-3 leading-relaxed max-w-lg">
-                Privacy aur security ke tehat owner ka naam aur phone number mehdood rakha gaya hai, par selfie yahan vazeh tor par dikhayi gayi hai taake aap visual identification kar sakein. Mukammal maloomat ke liye login/sign-up karein.
-              </p>
-            </div>
-          </div>
-        )}
+        <div className="mb-6 p-5 bg-slate-950/70 rounded-2xl border border-red-500/20 flex items-center gap-4">
+          <Lock className="text-red-400 shrink-0" size={28} />
+          <p className="text-sm font-medium text-white/70 leading-relaxed">
+            Privacy aur security ke tehat owner ki selfie, naam, CNIC, proof photo, aur phone number sirf owner aur verified admin ko nazar aate hain.
+          </p>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
           <div className="glass rounded-2xl p-7 border border-white/20">
@@ -132,52 +106,16 @@ const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ 
             </div>
             {result.proofType && (
               <div className="mt-4 pt-4 border-t border-white/10">
-                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 block mb-2">📎 Uploaded Proof:</span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className={`inline-block px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
-                    result.proofType === 'police_report' ? 'bg-pak-red/20 text-pak-red border-pak-red/30' :
-                    result.proofType === 'box_image' ? 'bg-pak-teal/20 text-pak-teal border-pak-teal/30' :
-                    'bg-pak-orange/20 text-pak-orange border-pak-orange/30'
-                  }`}>
-                    {result.proofType === 'police_report' && "🚨 Police FIR Copy"}
-                    {result.proofType === 'box_image' && "📦 Mobile Box Photo"}
-                    {result.proofType === 'purchase_slip' && "🧾 Purchase Slip"}
-                  </span>
-                  
-                  {result.proofImageUrl && result.proofImageUrl !== 'uploading' && result.proofImageUrl !== null ? (
-                    <div className="flex flex-col gap-2">
-                       <img 
-                        src={result.proofImageUrl + '?w=400&q=auto&f=auto'} 
-                        alt="Proof"
-                        loading="lazy"
-                        style={{
-                          width: 120,
-                          height: 120,
-                          objectFit: 'cover',
-                          borderRadius: 8
-                        }}
-                        className="border border-white/10 shadow-lg"
-                      />
-                      <a 
-                        href={result.proofImageUrl} 
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-pak-teal/15 border border-pak-teal/40 text-pak-teal px-3 py-1.5 rounded-lg text-[10px] font-bold text-center hover:bg-pak-teal/25 transition-all"
-                      >
-                        📥 Proof Download Karein
-                      </a>
-                    </div>
-                  ) : result.proofImageUrl === 'uploading' ? (
-                    <div className="flex items-center gap-2 text-pak-orange text-[10px] font-bold italic">
-                      <Loader2 size={10} className="animate-spin" />
-                      ⏳ Proof abhi available nahi
-                    </div>
-                  ) : (
-                    <div className="text-white/40 text-[10px] font-bold italic">
-                      📎 Koi proof upload nahi ki gayi
-                    </div>
-                  )}
-                </div>
+                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 block mb-2">📎 Proof Submitted:</span>
+                <span className={`inline-block px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
+                  result.proofType === 'police_report' ? 'bg-pak-red/20 text-pak-red border-pak-red/30' :
+                  result.proofType === 'box_image' ? 'bg-pak-teal/20 text-pak-teal border-pak-teal/30' :
+                  'bg-pak-orange/20 text-pak-orange border-pak-orange/30'
+                }`}>
+                  {result.proofType === 'police_report' && "🚨 Police FIR Submitted"}
+                  {result.proofType === 'box_image' && "📦 Mobile Box Proof"}
+                  {result.proofType === 'purchase_slip' && "🧾 Purchase Slip Proof"}
+                </span>
               </div>
             )}
           </div>
@@ -249,6 +187,8 @@ const Search: React.FC = () => {
   const [reportFakeId, setReportFakeId] = useState<string | null>(null);
   const [reportingFake, setReportingFake] = useState(false);
   const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
+  const isAdminUser = isVerifiedAdmin(currentUser);
+  const canViewPrivate = Boolean(currentUser && result && (currentUser.uid === result.userId || isAdminUser));
 
   useEffect(() => {
     if (queryParam) {
@@ -256,24 +196,48 @@ const Search: React.FC = () => {
     }
   }, [queryParam]);
 
+  useEffect(() => {
+    let active = true;
+    const loadPrivateDetails = async () => {
+      if (!result || !currentUser) return;
+      if (currentUser.uid !== result.userId && !isAdminUser) return;
+      if (result._privateLoaded) return;
+
+      try {
+        const privateSnap = await getDoc(doc(db, 'phonePrivate', result.id));
+        if (!active || !privateSnap.exists()) return;
+        const priv = privateSnap.data();
+        setResult((prev: any) =>
+          prev && prev.id === result.id ? { ...prev, ...priv, _privateLoaded: true } : prev
+        );
+      } catch (err) {
+        console.warn('Unable to load private phone details:', err);
+      }
+    };
+    loadPrivateDetails();
+    return () => {
+      active = false;
+    };
+  }, [result?.id, result?.userId, currentUser?.uid, isAdminUser]);
+
   const handleSearch = async (imeiToSearch: string) => {
     if (imeiToSearch.length < 14) return;
     setLoading(true);
     setSearched(true);
     try {
-      // Search for any record with this IMEI
+      // Search for any record with this IMEI on public safe collection
       const phonesPath = 'phones';
       const q = query(collection(db, phonesPath), where('imei', '==', imeiToSearch));
       const querySnapshot = await getDocs(q);
       
       if (!querySnapshot.empty) {
-        const doc = querySnapshot.docs[0];
-        const data = doc.data();
+        const foundDoc = querySnapshot.docs[0];
+        const data = foundDoc.data();
         // Hide flagged entries from public search
         if (data.status === 'flagged') {
           setResult(null);
         } else {
-          setResult({ ...data, id: doc.id });
+          setResult({ ...data, id: foundDoc.id, _privateLoaded: false });
         }
       } else {
         setResult(null);
@@ -435,12 +399,12 @@ const Search: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Profile Section */}
-                {result.selfieImageUrl && result.selfieImageUrl !== 'uploading' && (
+                {/* Profile Section — Owner & Admin Only */}
+                {canViewPrivate && isSafeHttpsUrl(result.selfieImageUrl) ? (
                   <div className="mt-8 p-6 bg-slate-950/70 rounded-2xl border border-white/10 flex flex-col md:flex-row items-center gap-6 shadow-xl animate-fade-in">
                     <div 
                       className="relative cursor-pointer group/selfie flex-shrink-0 animate-scale-up"
-                      onClick={() => window.open(result.selfieImageUrl, '_blank')}
+                      onClick={() => window.open(result.selfieImageUrl, '_blank', 'noopener,noreferrer')}
                       title="View full-size photo"
                     >
                       <img
@@ -461,7 +425,7 @@ const Search: React.FC = () => {
                         👤 COMPLAINANT PHOTO / MUDDAI KI TASVEER
                       </span>
                       <h4 className="font-display font-black text-white text-3xl leading-snug">
-                        {result.ownerName}
+                        {result.ownerName || 'Owner'}
                       </h4>
                       <div className="text-sm text-white/60 uppercase tracking-widest mt-2 flex items-center justify-center md:justify-start gap-1">
                         📍 {result.city || result.lossLocation}
@@ -471,7 +435,12 @@ const Search: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                )}
+                ) : !canViewPrivate ? (
+                  <div className="mt-8 p-5 bg-slate-950/60 rounded-2xl border border-white/10 flex items-center gap-3 text-white/70 text-sm">
+                    <Lock size={20} className="text-pak-teal shrink-0" />
+                    <span>Owner ka naam, CNIC, address, phone number, selfie aur proof photo privacy ke tehat sirf owner aur verified admin dekh sakte hain.</span>
+                  </div>
+                ) : null}
 
                 <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="glass rounded-2xl p-7 border border-white/20">
@@ -509,7 +478,7 @@ const Search: React.FC = () => {
                             {result.proofType === 'purchase_slip' && "🧾 Purchase Slip"}
                           </span>
                           
-                          {result.proofImageUrl && result.proofImageUrl !== 'uploading' && result.proofImageUrl !== null ? (
+                          {canViewPrivate && isSafeHttpsUrl(result.proofImageUrl) ? (
                             <div className="flex flex-col gap-3">
                               <img 
                                 src={result.proofImageUrl + '?w=400&q=auto&f=auto'} 
@@ -544,14 +513,13 @@ const Search: React.FC = () => {
                                 📥 Proof Download Karein
                               </a>
                             </div>
-                          ) : result.proofImageUrl === 'uploading' ? (
-                            <div className="flex items-center gap-2 text-pak-orange text-xs font-black uppercase tracking-widest italic animate-pulse">
-                              <Loader2 size={16} className="animate-spin" />
-                              ⏳ Proof abhi available nahi
+                          ) : canViewPrivate ? (
+                            <div className="text-white/40 text-xs font-black uppercase tracking-widest italic">
+                              📎 Koi proof image available nahi
                             </div>
                           ) : (
-                            <div className="text-white/40 text-xs font-black uppercase tracking-widest italic">
-                              📎 Koi proof upload nahi ki gayi
+                            <div className="text-white/40 text-xs font-bold italic">
+                              🔒 Proof photo sirf owner aur admin ke liye
                             </div>
                           )}
                         </div>
@@ -574,16 +542,18 @@ const Search: React.FC = () => {
                 </div>
 
                 <div className="mt-8 flex flex-col sm:flex-row gap-4">
-                   <a 
-                    href={`https://wa.me/${formatWhatsAppNumber(result.whatsappNumber)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-3 bg-[#25D366] text-white py-4 rounded-2xl font-black uppercase tracking-widest text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-[#25D366]/20"
-                  >
-                    Contact via WhatsApp
-                  </a>
+                  {canViewPrivate && result.whatsappNumber && (
+                    <a 
+                      href={`https://wa.me/${formatWhatsAppNumber(result.whatsappNumber)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 flex items-center justify-center gap-3 bg-[#25D366] text-white py-4 rounded-2xl font-black uppercase tracking-widest text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-[#25D366]/20"
+                    >
+                      Contact via WhatsApp
+                    </a>
+                  )}
                   <button
-                    onClick={() => shareOnWhatsApp(result)}
+                    onClick={() => shareOnWhatsApp(result, canViewPrivate)}
                     className="flex-1 flex items-center justify-center gap-3 glass text-[#25D366] py-4 rounded-2xl font-black uppercase tracking-widest text-sm border border-[#25D366]/30 hover:bg-[#25D366]/10 transition-all"
                   >
                     💬 WhatsApp Share

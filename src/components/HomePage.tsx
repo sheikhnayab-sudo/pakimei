@@ -4,7 +4,7 @@ import { Search, ShieldCheck, AlertCircle, Phone, Smartphone, History, ChevronRi
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
-import { collection, query, onSnapshot } from 'firebase/firestore';
+import { collection, getCountFromServer } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 
 const Home: React.FC = () => {
@@ -15,25 +15,29 @@ const Home: React.FC = () => {
   const [totalRegistered, setTotalRegistered] = useState(0);
 
   useEffect(() => {
-    // Count recovered phones
-    const qRecoveries = query(collection(db, 'recoveries'));
-    const unsubscribeRecoveries = onSnapshot(qRecoveries, (snap) => {
-      setRecoveryCount(snap.size);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, 'recoveries');
-    });
-    
-    // Count total registered
-    const qRegistered = query(collection(db, 'phones'));
-    const unsubscribeRegistered = onSnapshot(qRegistered, (snap) => {
-      setTotalRegistered(snap.size);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, 'phones');
-    });
+    let active = true;
 
+    const loadCounts = async () => {
+      try {
+        const [recoveriesCountSnap, phonesCountSnap] = await Promise.all([
+          getCountFromServer(collection(db, 'recoveries')),
+          getCountFromServer(collection(db, 'phones')),
+        ]);
+        if (!active) return;
+        setRecoveryCount(recoveriesCountSnap.data().count);
+        setTotalRegistered(phonesCountSnap.data().count);
+      } catch (error) {
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'phones');
+        } catch {
+          // Keep UI resilient if offline
+        }
+      }
+    };
+
+    loadCounts();
     return () => {
-      unsubscribeRecoveries();
-      unsubscribeRegistered();
+      active = false;
     };
   }, []);
 

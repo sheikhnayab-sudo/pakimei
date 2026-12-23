@@ -1,88 +1,135 @@
 {
   "entities": {
-    "report": {
-      "title": "Stolen or Lost Device Report",
-      "description": "Represents a mobile phone theft or loss report details with full owner and device information.",
+    "phonePublic": {
+      "title": "Public Device Report (No PII)",
+      "description": "Publicly searchable device theft/loss report containing only non-personal fields.",
       "type": "object",
       "properties": {
-        "ownerName": { "type": "string", "description": "Full name of the owner." },
-        "nicNumber": { "type": "string", "description": "Pakistani CNIC of the owner." },
+        "userId": { "type": "string", "maxLength": 128 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "maxLength": 100 },
+        "color": { "type": "string", "maxLength": 50 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "imei": { "type": "string", "pattern": "^[0-9]{15}$" },
+        "imei2": { "type": "string", "pattern": "^$|^[0-9]{15}$" },
+        "reportType": { "type": "string", "enum": ["stolen", "lost"] },
+        "lossDateTime": { "type": "string", "maxLength": 64 },
+        "lossLocation": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "hasPoliceReport": { "type": "string", "enum": ["yes", "no"] },
+        "proofType": { "type": "string", "enum": ["police_report", "box_image", "purchase_slip"] },
+        "status": { "type": "string", "enum": ["pending", "verified", "flagged", "recovered"] },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "recoveredAt": { "type": "string", "format": "date-time" },
+        "foundBy": { "type": "string", "maxLength": 100 },
+        "finderCity": { "type": "string", "maxLength": 100 },
+        "recoveryNote": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["userId", "brand", "model", "color", "city", "imei", "imei2", "reportType", "lossDateTime", "lossLocation", "description", "hasPoliceReport", "proofType", "status", "verified", "createdAt"]
+    },
+    "phonePrivate": {
+      "title": "Private Owner Details (Owner & Admin Only)",
+      "description": "Protected personal information associated with a phone report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "ownerName": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "nicNumber": { "type": "string", "pattern": "^[0-9]{5}-[0-9]{7}-[0-9]$", "maxLength": 30 },
         "address": {
           "type": "object",
           "properties": {
-            "street": { "type": "string" },
-            "town": { "type": "string" },
-            "city": { "type": "string" }
+            "street": { "type": "string", "maxLength": 200 },
+            "town": { "type": "string", "maxLength": 100 },
+            "city": { "type": "string", "maxLength": 80 }
           }
         },
-        "contactNumber": { "type": "string" },
-        "whatsappNumber": { "type": "string" },
-        "lossDateTime": { "type": "string", "format": "date-time" },
-        "lossLocation": { "type": "string" },
-        "imei": { "type": "string" },
-        "imei2": { "type": "string" },
-        "brand": { "type": "string" },
-        "model": { "type": "string" },
-        "color": { "type": "string" },
-        "reportType": { "type": "string", "enum": ["stolen", "lost"] },
-        "description": { "type": "string" },
-        "hasPoliceReport": { "type": "string", "enum": ["yes", "no"] },
-        "proofType": { "type": "string", "enum": ["police_report", "box_image", "purchase_slip"] },
-        "proofImageUrl": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "verified", "flagged"] },
+        "contactNumber": { "type": "string", "maxLength": 25 },
+        "whatsappNumber": { "type": "string", "maxLength": 25 },
+        "selfieImageUrl": { "type": "string", "maxLength": 500 },
+        "proofImageUrl": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" },
-        "userId": { "type": "string" },
-        "userEmail": { "type": "string" }
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerName", "nicNumber", "address", "contactNumber", "whatsappNumber", "lossDateTime", "lossLocation", "imei", "brand", "model", "color", "reportType", "status", "createdAt", "userId", "userEmail", "hasPoliceReport", "proofType", "proofImageUrl"]
+      "required": ["userId", "userEmail", "ownerName", "nicNumber", "address", "contactNumber", "whatsappNumber", "selfieImageUrl", "proofImageUrl", "createdAt"]
     },
     "fakeReport": {
       "title": "Fake Entry Report",
-      "description": "User report flagging a phone entry as fake or suspicious.",
+      "description": "User report flagging a phone entry as fake or suspicious. Readable only by reporter and admin.",
       "type": "object",
       "properties": {
-        "phoneId": { "type": "string", "description": "ID of the phone entry being flagged." },
-        "reporterId": { "type": "string", "description": "UID of the user reporting." },
-        "reporterEmail": { "type": "string" },
-        "reason": { "type": "string" },
+        "phoneId": { "type": "string", "maxLength": 128 },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "reporterEmail": { "type": "string", "maxLength": 200 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["phoneId", "reporterId", "reporterEmail", "createdAt"]
+      "required": ["phoneId", "reporterId", "reporterEmail", "reason", "createdAt"]
     },
     "recovery": {
-      "title": "Recovery Success Story",
-      "description": "Information about a successfully recovered mobile phone.",
+      "title": "Recovery Success Story (No PII)",
+      "description": "Publicly readable record of a recovered device with no owner personal details.",
       "type": "object",
       "properties": {
-        "phoneId": { "type": "string" },
-        "ownerName": { "type": "string" },
-        "brand": { "type": "string" },
-        "model": { "type": "string" },
-        "city": { "type": "string" },
-        "foundBy": { "type": "string" },
-        "finderCity": { "type": "string" },
-        "recoveryNote": { "type": "string" },
+        "phoneId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "foundBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "finderCity": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "recoveryNote": { "type": "string", "maxLength": 1000 },
         "recoveredAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["phoneId", "ownerName", "brand", "model", "city", "foundBy", "finderCity", "recoveredAt"]
+      "required": ["phoneId", "ownerId", "brand", "model", "city", "foundBy", "finderCity", "recoveryNote", "recoveredAt"]
+    },
+    "flagged": {
+      "title": "Flagged Entry Metadata",
+      "description": "Admin-managed record for flagged phone entries.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "phoneId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phoneId", "reason", "createdAt"]
     }
   },
   "firestore": {
-    "phones": {
-      "schema": "report",
-      "description": "Central registry of stolen/lost mobile devices in Pakistan."
+    "phones/{reportId}": {
+      "schema": "phonePublic",
+      "description": "Public searchable device listings with no personal details."
     },
-    "reports": {
+    "phonePrivate/{reportId}": {
+      "schema": "phonePrivate",
+      "description": "Owner- and admin-only personal details linked 1:1 with phones/{reportId}."
+    },
+    "reports/{docId}": {
       "schema": "fakeReport",
-      "description": "User-submitted flags for suspicious entries."
+      "description": "User-submitted fake entry flags; readable only by reporter and admin."
     },
-    "flagged": {
-      "schema": "report",
-      "description": "Entries that have been hidden from public due to suspicion."
+    "flagged/{docId}": {
+      "schema": "flagged",
+      "description": "Admin-managed flagged entry records."
     },
-    "recoveries": {
+    "recoveries/{docId}": {
       "schema": "recovery",
-      "description": "Public records of successfully recovered phones."
+      "description": "Public recovery success records without personal details."
+    },
+    "phones_legacy_backup/{docId}": {
+      "schema": "phonePublic",
+      "description": "Admin-only verbatim backup of pre-migration phone documents."
+    },
+    "recoveries_legacy_backup/{docId}": {
+      "schema": "recovery",
+      "description": "Admin-only verbatim backup of pre-migration recovery documents."
+    },
+    "trash/{docId}": {
+      "schema": "phonePublic",
+      "description": "Admin-only trash storage."
     }
   }
 }

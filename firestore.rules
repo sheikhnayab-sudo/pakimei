@@ -1,29 +1,39 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Default deny all (MUST be at top)
+
+    // Default deny all (MUST remain at top)
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Global Helpers
+    // ---------- Global Helpers ----------
+
     function isSignedIn() {
       return request.auth != null;
     }
 
+    function isEmailVerified() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true;
+    }
+
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isSignedIn() && userId is string && request.auth.uid == userId;
     }
 
     function isAdmin() {
-      return isSignedIn() && 
-             'email' in request.auth.token && 
+      return isEmailVerified() &&
+             'email' in request.auth.token &&
              request.auth.token.email.lower() == 'sheikhnayab@gmail.com';
     }
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string &&
+             id.size() > 0 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -34,68 +44,305 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isValidReport(data) {
-      return data.keys().hasAll([
-               'ownerName', 'imei', 'brand', 'model', 'city', 'status', 'createdAt', 'userId', 'userEmail'
-             ]) &&
-             data.ownerName is string && data.ownerName.size() >= 3 && data.ownerName.size() <= 100 &&
-             data.city is string &&
-             data.imei is string && data.imei.size() == 15 &&
-             data.brand is string &&
-             data.model is string && data.model.size() <= 100 &&
-             data.status in ['pending', 'verified', 'flagged', 'recovered'] &&
-             data.userId is string && data.userId.size() <= 128 &&
-             data.userEmail is string && data.userEmail.size() <= 200;
+    function isOptionalHttpsUrl(val) {
+      return val is string &&
+             val.size() <= 500 &&
+             (val == '' || val.matches('^https://.*'));
     }
 
+    function isValidAddress(addr) {
+      return addr is map &&
+             addr.keys().hasAll(['street', 'town', 'city']) &&
+             addr.keys().hasOnly(['street', 'town', 'city']) &&
+             addr.street is string && addr.street.size() <= 200 &&
+             addr.town is string && addr.town.size() <= 100 &&
+             addr.city is string && addr.city.size() <= 80;
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+
+    // Safe public phone document (NO PII allowed!)
+    function isValidPhonePublic(data) {
+      return data.keys().hasAll([
+               'userId', 'brand', 'model', 'color', 'city',
+               'imei', 'imei2', 'reportType', 'lossDateTime', 'lossLocation',
+               'description', 'hasPoliceReport', 'proofType',
+               'status', 'verified', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'brand', 'model', 'color', 'city',
+               'imei', 'imei2', 'reportType', 'lossDateTime', 'lossLocation',
+               'description', 'hasPoliceReport', 'proofType',
+               'status', 'verified', 'createdAt',
+               'updatedAt', 'recoveredAt', 'foundBy', 'finderCity', 'recoveryNote'
+             ]) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60 &&
+             data.model is string && data.model.size() <= 100 &&
+             data.color is string && data.color.size() <= 50 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+             data.imei is string && data.imei.matches('^[0-9]{15}$') &&
+             data.imei2 is string && (data.imei2 == '' || data.imei2.matches('^[0-9]{15}$')) &&
+             data.reportType in ['stolen', 'lost'] &&
+             data.lossDateTime is string && data.lossDateTime.size() <= 64 &&
+             data.lossLocation is string && data.lossLocation.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.hasPoliceReport in ['yes', 'no'] &&
+             data.proofType in ['police_report', 'box_image', 'purchase_slip'] &&
+             data.status in ['pending', 'verified', 'flagged', 'recovered'] &&
+             data.verified is bool &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+             (!('recoveredAt' in data) || data.recoveredAt is timestamp) &&
+             (!('foundBy' in data) || (data.foundBy is string && data.foundBy.size() <= 100)) &&
+             (!('finderCity' in data) || (data.finderCity is string && data.finderCity.size() <= 100)) &&
+             (!('recoveryNote' in data) || (data.recoveryNote is string && data.recoveryNote.size() <= 1000));
+    }
+
+    // Private PII document (owner & admin only)
+    function isValidPhonePrivate(data, strictFormats) {
+      return data.keys().hasAll([
+               'userId', 'userEmail', 'ownerName', 'nicNumber', 'address',
+               'contactNumber', 'whatsappNumber', 'selfieImageUrl', 'proofImageUrl',
+               'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'userEmail', 'ownerName', 'nicNumber', 'address',
+               'contactNumber', 'whatsappNumber', 'selfieImageUrl', 'proofImageUrl',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 200 &&
+             data.ownerName is string && data.ownerName.size() >= (strictFormats ? 3 : 1) && data.ownerName.size() <= 100 &&
+             data.nicNumber is string && data.nicNumber.size() <= 30 &&
+               (!strictFormats || data.nicNumber.matches('^[0-9]{5}-[0-9]{7}-[0-9]$')) &&
+             isValidAddress(data.address) &&
+             data.contactNumber is string && data.contactNumber.size() <= 25 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() <= 25 &&
+             isOptionalHttpsUrl(data.selfieImageUrl) &&
+             isOptionalHttpsUrl(data.proofImageUrl) &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // Public recovery success record (NO PII such as ownerName)
     function isValidRecovery(data) {
       return data.keys().hasAll([
-               'phoneId', 'ownerName', 'brand', 'model', 'city', 'foundBy', 'finderCity', 'recoveryNote', 'recoveredAt'
+               'phoneId', 'ownerId', 'brand', 'model', 'city',
+               'foundBy', 'finderCity', 'recoveryNote', 'recoveredAt'
              ]) &&
-             data.keys().size() == 9 &&
-             data.phoneId is string &&
-             data.ownerName is string &&
-             data.brand is string &&
-             data.model is string &&
-             data.city is string &&
-             data.foundBy is string &&
-             data.finderCity is string &&
-             data.recoveryNote is string &&
-             data.recoveredAt == request.time;
+             data.keys().hasOnly([
+               'phoneId', 'ownerId', 'brand', 'model', 'city',
+               'foundBy', 'finderCity', 'recoveryNote', 'recoveredAt'
+             ]) &&
+             isValidId(data.phoneId) &&
+             data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128 &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60 &&
+             data.model is string && data.model.size() <= 100 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+             data.foundBy is string && data.foundBy.size() >= 1 && data.foundBy.size() <= 100 &&
+             data.finderCity is string && data.finderCity.size() >= 1 && data.finderCity.size() <= 100 &&
+             data.recoveryNote is string && data.recoveryNote.size() <= 1000 &&
+             data.recoveredAt is timestamp;
     }
 
-    // RECOVERIES COLLECTION
-    match /recoveries/{docId} {
-      allow read: if true;
-      allow create: if isSignedIn() && isValidRecovery(incoming());
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+    // Fake entry report (reporterEmail readable only by owner & admin)
+    function isValidFakeReport(data) {
+      return data.keys().hasAll([
+               'phoneId', 'reporterId', 'reporterEmail', 'reason', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'phoneId', 'reporterId', 'reporterEmail', 'reason', 'createdAt'
+             ]) &&
+             isValidId(data.phoneId) &&
+             data.reporterId is string && data.reporterId.size() > 0 && data.reporterId.size() <= 128 &&
+             data.reporterEmail is string && data.reporterEmail.size() <= 200 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+             data.createdAt is timestamp;
     }
 
-    // PHONE REGISTRY COLLECTION
+    // Flagged archive entry (admin & owner only)
+    function isValidFlagged(data) {
+      return data.keys().hasAll(['userId', 'phoneId', 'reason', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'phoneId', 'reason', 'createdAt']) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             isValidId(data.phoneId) &&
+             data.reason is string && data.reason.size() <= 1000 &&
+             data.createdAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    // PUBLIC PHONE REGISTRY (SAFE FIELDS ONLY — NO PII)
     match /phones/{reportId} {
-      allow read: if true;
-      allow create: if isSignedIn() && isValidId(reportId) && isValidReport(incoming()) && incoming().userId == request.auth.uid && incoming().status == 'pending' && incoming().verified == false && incoming().createdAt == request.time;
-      allow update: if isSignedIn() && (isAdmin() || (isOwner(existing().userId) && incoming().userId == existing().userId && incoming().imei == existing().imei && incoming().createdAt == existing().createdAt));
-      allow delete: if isAdmin() || isOwner(existing().userId);
+      allow get: if isValidId(reportId);
+      allow list: if true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidPhonePublic(incoming()) &&
+                       incoming().status == 'pending' &&
+                       incoming().verified == false &&
+                       incoming().createdAt == request.time &&
+                       (
+                         isAdmin() ||
+                         (
+                           isEmailVerified() &&
+                           incoming().userId == request.auth.uid &&
+                           existsAfter(/databases/$(database)/documents/phonePrivate/$(reportId))
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Admin: full moderation / edits (may also clean legacy fields with valid shape)
+                         (
+                           isAdmin() &&
+                           isValidPhonePublic(incoming())
+                         ) ||
+                         // Owner: cannot self-verify, cannot change IMEI/userId/createdAt/status to verified/flagged
+                         (
+                           isEmailVerified() &&
+                           isOwner(existing().userId) &&
+                           isValidPhonePublic(incoming()) &&
+                           incoming().imei == existing().imei &&
+                           incoming().verified == existing().verified &&
+                           (
+                             // Action 1: Edit safe device/incident details
+                             (
+                               existing().status != 'recovered' &&
+                               incoming().status == existing().status &&
+                               incoming().updatedAt == request.time &&
+                               incoming().diff(existing()).affectedKeys().hasOnly([
+                                 'model', 'color', 'lossLocation', 'description', 'updatedAt'
+                               ])
+                             ) ||
+                             // Action 2: Mark own phone recovered (terminal for non-admin)
+                             (
+                               existing().status != 'recovered' &&
+                               incoming().status == 'recovered' &&
+                               incoming().recoveredAt == request.time &&
+                               incoming().diff(existing()).affectedKeys().hasOnly([
+                                 'status', 'recoveredAt', 'foundBy', 'finderCity', 'recoveryNote'
+                               ])
+                             )
+                           )
+                         )
+                       );
+
+      allow delete: if isValidId(reportId) &&
+                       (isAdmin() || (isEmailVerified() && isOwner(existing().userId)));
     }
 
-    // TRASH SYSTEM
-    match /trash/{docId} {
+    // PRIVATE PHONE DETAILS (CNIC, ADDRESS, CONTACT, WHATSAPP, EMAIL, SELFIE, PROOF)
+    match /phonePrivate/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || isOwner(existing().userId));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       (
+                         // Admin (e.g., migration) allows legacy formatting within safe length bounds
+                         (isAdmin() && isValidPhonePrivate(incoming(), false)) ||
+                         // Standard user: strict validation + atomic pair with public phones doc
+                         (
+                           isEmailVerified() &&
+                           isValidPhonePrivate(incoming(), true) &&
+                           incoming().userId == request.auth.uid &&
+                           'email' in request.auth.token &&
+                           incoming().userEmail == request.auth.token.email &&
+                           incoming().createdAt == request.time &&
+                           existsAfter(/databases/$(database)/documents/phones/$(reportId))
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && isValidPhonePrivate(incoming(), false)) ||
+                         (
+                           isEmailVerified() &&
+                           isOwner(existing().userId) &&
+                           isValidPhonePrivate(incoming(), false) &&
+                           incoming().userEmail == existing().userEmail &&
+                           incoming().updatedAt == request.time &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'contactNumber', 'whatsappNumber', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isValidId(reportId) &&
+                       (isAdmin() || (isEmailVerified() && isOwner(existing().userId)));
+    }
+
+    // PUBLIC RECOVERIES (NO PII)
+    match /recoveries/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(docId) &&
+                       isValidRecovery(incoming()) &&
+                       incoming().recoveredAt == request.time &&
+                       exists(/databases/$(database)/documents/phones/$(incoming().phoneId)) &&
+                       getAfter(/databases/$(database)/documents/phones/$(incoming().phoneId)).data.status == 'recovered' &&
+                       (
+                         isAdmin() ||
+                         (
+                           isEmailVerified() &&
+                           incoming().ownerId == request.auth.uid &&
+                           get(/databases/$(database)/documents/phones/$(incoming().phoneId)).data.userId == request.auth.uid
+                         )
+                       );
+
+      allow update: if isAdmin() && isValidId(docId) && isValidRecovery(incoming());
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // FAKE ENTRY REPORTS (reporterEmail private to owner & admin)
+    match /reports/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isOwner(existing().reporterId));
+      allow list: if isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isEmailVerified() &&
+                       isValidId(docId) &&
+                       isValidFakeReport(incoming()) &&
+                       incoming().reporterId == request.auth.uid &&
+                       'email' in request.auth.token &&
+                       incoming().reporterEmail == request.auth.token.email &&
+                       incoming().createdAt == request.time &&
+                       exists(/databases/$(database)/documents/phones/$(incoming().phoneId));
+
+      allow update: if isAdmin() && isValidId(docId) && isValidFakeReport(incoming());
+      allow delete: if isValidId(docId) && (isAdmin() || (isEmailVerified() && isOwner(existing().reporterId)));
+    }
+
+    // FLAGGED ARCHIVE (owner & admin read, admin write)
+    match /flagged/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isOwner(existing().userId));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create, update: if isAdmin() && isValidId(docId) && isValidFlagged(incoming());
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // ADMIN-ONLY BACKUP & TRASH COLLECTIONS
+    match /phones_legacy_backup/{docId} {
       allow read, write: if isAdmin();
     }
 
-    // SUPPORTING COLLECTIONS
-    match /reports/{docId} {
-      allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin() || isOwner(existing().userId);
+    match /recoveries_legacy_backup/{docId} {
+      allow read, write: if isAdmin();
     }
 
-    match /flagged/{docId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin() || isOwner(existing().userId);
+    match /trash/{docId} {
+      allow read, write: if isAdmin();
     }
   }
 }

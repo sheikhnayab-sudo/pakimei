@@ -10,10 +10,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { db } from '../firebase';
 import { 
-  collection, query, where, orderBy, limit, onSnapshot, 
-  QueryDocumentSnapshot, DocumentData, doc, deleteDoc, addDoc, serverTimestamp
+  collection, query, where, limit, onSnapshot, getDocs, getCountFromServer,
+  QueryDocumentSnapshot, DocumentData, doc, addDoc, serverTimestamp, writeBatch
 } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import { isSafeHttpsUrl, isVerifiedAdmin } from '../lib/security';
 import RecoveryModal from './RecoveryModal';
 
 import { formatWhatsAppNumber } from '../constants';
@@ -120,12 +121,12 @@ const PhoneCard = memo(({
 
     {/* Content Area */}
     <div className="p-5 flex-1 flex flex-col">
-      {/* Profile Section - compact header row */}
-      {report.selfieImageUrl && report.selfieImageUrl !== 'uploading' && (
+      {/* Profile Section — only shown when private data is available (owner or admin) */}
+      {isSafeHttpsUrl(report.selfieImageUrl) && (
         <div className="flex items-center gap-3 mb-4 p-2.5 bg-white/[0.01] border border-white/5 rounded-xl">
           <div 
             className="relative cursor-pointer group/selfie flex-shrink-0"
-            onClick={() => window.open(report.selfieImageUrl, '_blank')}
+            onClick={() => window.open(report.selfieImageUrl, '_blank', 'noopener,noreferrer')}
             title="View full-size selfie"
           >
             <img
@@ -141,11 +142,9 @@ const PhoneCard = memo(({
                 boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
               }}
             />
-            {/* Hover visual overlay */}
             <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover/selfie:opacity-100 transition-opacity duration-200">
               <Eye size={15} className="text-white" />
             </div>
-            {/* Permanent view indicator badge */}
             <div className="absolute -bottom-1 -right-1 bg-teal-500 text-slate-950 p-0.5 rounded-full shadow-lg border border-slate-950 flex items-center justify-center w-4 h-4">
               <Eye size={10} className="stroke-[3]" />
             </div>
@@ -155,7 +154,7 @@ const PhoneCard = memo(({
               🛡️ VERIFIED OWNER
             </div>
             <div className="font-display font-black text-white text-base truncate leading-snug">
-              {currentUser ? report.ownerName : maskText(report.ownerName)}
+              {report.ownerName || 'Private'}
             </div>
             <div className="text-[11px] text-white/50 flex items-center gap-1 mt-0.5 font-medium">
               📍 {report.city}
@@ -200,9 +199,9 @@ const PhoneCard = memo(({
           <span className="text-white font-bold truncate max-w-[150px] text-right" title={report.lossLocation}>{report.lossLocation}</span>
         </div>
         <div className="flex items-center justify-between pb-2">
-          <span className="text-white/40 font-medium tracking-wider uppercase text-[10px]">👤 Registered By</span>
+          <span className="text-white/40 font-medium tracking-wider uppercase text-[10px]">👤 Reported From</span>
           <span className="text-white font-bold text-right truncate max-w-[150px]">
-            {currentUser ? report.ownerName : maskText(report.ownerName)} ({report.city})
+            {report.ownerName ? `${report.ownerName} (${report.city})` : report.city}
           </span>
         </div>
 
@@ -223,14 +222,14 @@ const PhoneCard = memo(({
                 </span>
               </div>
               
-              {currentUser && report.proofImageUrl && report.proofImageUrl !== 'uploading' ? (
+              {isSafeHttpsUrl(report.proofImageUrl) ? (
                 <div className="flex items-center gap-2.5 bg-white/[0.01] p-2 rounded-lg border border-white/5">
                   <img 
                     src={report.proofImageUrl + '?w=150&q=auto&f=auto'} 
                     alt="Proof Preview"
                     loading="lazy"
                     className="w-10 h-10 object-cover rounded border border-white/10 shadow hover:scale-105 transition-transform duration-200 cursor-pointer"
-                    onClick={() => window.open(report.proofImageUrl, '_blank')}
+                    onClick={() => window.open(report.proofImageUrl, '_blank', 'noopener,noreferrer')}
                   />
                   <div className="flex-1 min-w-0">
                     <span className="text-[9px] font-black uppercase tracking-widest text-white/30 block">DOC REF</span>
@@ -244,14 +243,9 @@ const PhoneCard = memo(({
                     </a>
                   </div>
                 </div>
-              ) : currentUser && report.proofImageUrl === 'uploading' ? (
-                <div className="flex items-center gap-1.5 text-amber-400/80 text-[10px] font-semibold italic">
-                  <Loader2 size={10} className="animate-spin" />
-                  ⏳ Uploading...
-                </div>
               ) : (
                 <div className="text-white/40 text-[10px] font-semibold italic">
-                  📎 No proof image
+                  🔒 Proof image sirf owner aur admin ke liye
                 </div>
               )}
             </div>
@@ -271,22 +265,28 @@ const PhoneCard = memo(({
     {/* Actions footer for logged in users */}
     <div className="p-3 border-t border-white/5 bg-white/[0.01]">
       {currentUser ? (
-        <div className="grid grid-cols-2 gap-2">
-          <a 
-            href={`https://wa.me/${formatWhatsAppNumber(report.whatsappNumber)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-1.5 bg-[#25D366]/10 text-[#25D366] py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border border-[#25D366]/20 hover:bg-[#25D366]/20 transition-all"
-          >
-            <MessageCircle size={13} /> WhatsApp
-          </a>
-          <a 
-            href={`tel:${report.contactNumber}`}
-            className="flex items-center justify-center gap-1.5 bg-teal-500/10 text-teal-400 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border border-teal-500/20 hover:bg-teal-500/20 transition-all"
-          >
-            <Phone size={13} /> Contact
-          </a>
-        </div>
+        report.whatsappNumber || report.contactNumber ? (
+          <div className="grid grid-cols-2 gap-2">
+            <a 
+              href={`https://wa.me/${formatWhatsAppNumber(report.whatsappNumber)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-1.5 bg-[#25D366]/10 text-[#25D366] py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border border-[#25D366]/20 hover:bg-[#25D366]/20 transition-all"
+            >
+              <MessageCircle size={13} /> WhatsApp
+            </a>
+            <a 
+              href={`tel:${report.contactNumber}`}
+              className="flex items-center justify-center gap-1.5 bg-teal-500/10 text-teal-400 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border border-teal-500/20 hover:bg-teal-500/20 transition-all"
+            >
+              <Phone size={13} /> Contact
+            </a>
+          </div>
+        ) : (
+          <div className="text-center text-[10px] font-bold uppercase tracking-widest text-white/40 py-2">
+            🔒 Owner contact sirf owner aur admin ke liye
+          </div>
+        )
       ) : (
         <div className="absolute inset-0 bg-black/75 backdrop-blur-[3px] flex items-center justify-center p-4 text-center z-10 transition-all opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto duration-300">
           <div className="p-5 rounded-2xl bg-slate-900 border border-white/10 shadow-xl pointer-events-auto max-w-[240px]">
@@ -308,12 +308,14 @@ const PhoneCard = memo(({
       <div className="p-3 border-t border-white/5 bg-slate-950/20">
         {currentUser.uid === report.userId ? (
           <div className="flex flex-col gap-2">
-            <button
-              onClick={() => onEdit(report)}
-              className="flex items-center justify-center gap-1.5 bg-teal-500/10 border border-teal-500/30 text-teal-400 hover:bg-teal-500/20 hover:border-teal-400 text-xs font-black uppercase tracking-widest py-2 rounded-xl transition-all duration-200 w-full"
-            >
-              ✏️ Entry Edit Karein
-            </button>
+            {report.status !== 'recovered' && (
+              <button
+                onClick={() => onEdit(report)}
+                className="flex items-center justify-center gap-1.5 bg-teal-500/10 border border-teal-500/30 text-teal-400 hover:bg-teal-500/20 hover:border-teal-400 text-xs font-black uppercase tracking-widest py-2 rounded-xl transition-all duration-200 w-full"
+              >
+                ✏️ Entry Edit Karein
+              </button>
+            )}
             <button
               onClick={() => onDelete(report.id)}
               className="flex items-center justify-center gap-1.5 bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 hover:border-red-400 text-xs font-black uppercase tracking-widest py-2 rounded-xl transition-all duration-200 w-full"
@@ -383,11 +385,24 @@ const FeedPage: React.FC = () => {
     if (!editingEntry) return;
     try {
       setSavingEdit(true);
-      const { updateDoc, doc, serverTimestamp } = await import('firebase/firestore');
-      await updateDoc(doc(db, 'phones', editingEntry.id), {
-        ...editForm,
-        updatedAt: serverTimestamp()
+      const batch = writeBatch(db);
+      const now = serverTimestamp();
+
+      batch.update(doc(db, 'phones', editingEntry.id), {
+        model: editForm.model.slice(0, 100),
+        color: editForm.color.slice(0, 50),
+        lossLocation: editForm.lossLocation.slice(0, 200),
+        description: editForm.description.slice(0, 2000),
+        updatedAt: now
       });
+
+      batch.update(doc(db, 'phonePrivate', editingEntry.id), {
+        contactNumber: editForm.contactNumber.slice(0, 25),
+        whatsappNumber: editForm.whatsappNumber.slice(0, 25),
+        updatedAt: now
+      });
+
+      await batch.commit();
       toast.success('Entry update ho gayi! ✅');
       setPhones(prev => prev.map(p => p.id === editingEntry.id ? { ...p, ...editForm, updatedAt: { seconds: Date.now()/1000 } } : p));
       setEditingEntry(null);
@@ -404,7 +419,10 @@ const FeedPage: React.FC = () => {
     
     try {
       setDeleting(true);
-      await deleteDoc(doc(db, 'phones', deleteId));
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'phones', deleteId));
+      batch.delete(doc(db, 'phonePrivate', deleteId));
+      await batch.commit();
       toast.success('Entry successfully delete ho gayi ✅');
       setPhones(prev => prev.filter(r => r.id !== deleteId));
       setDeleteId(null);
@@ -424,7 +442,7 @@ const FeedPage: React.FC = () => {
       await addDoc(collection(db, 'reports'), {
         phoneId: reportFakeId,
         reporterId: currentUser.uid,
-        reporterEmail: currentUser.email,
+        reporterEmail: currentUser.email || '',
         createdAt: serverTimestamp(),
         reason: 'User flagged as fake/suspicious'
       });
@@ -439,36 +457,61 @@ const FeedPage: React.FC = () => {
   };
 
   const shareOnWhatsApp = (entry: Report) => {
-    const waNum = formatWhatsAppNumber(entry.whatsappNumber);
+    const canIncludePrivate = Boolean(currentUser && (currentUser.uid === entry.userId || isVerifiedAdmin(currentUser)));
+    const safeImei = canIncludePrivate ? entry.imei : maskIMEI(entry.imei);
+    const waNum = canIncludePrivate && entry.whatsappNumber ? formatWhatsAppNumber(entry.whatsappNumber) : '';
+    const contactLine = waNum ? `Agar ye phone unlock hone aaye to owner se rabta karein: +${waNum}\n\n` : '';
     const message = 
       `🚨 *Chori Shuda Phone Alert — PakIMEI*\n\n` +
       `📱 Phone: ${entry.brand} ${entry.model}\n` +
-      `🔢 IMEI: ${entry.imei}\n` +
+      `🔢 IMEI: ${safeImei}\n` +
       `📍 City: ${entry.city || 'N/A'}\n` +
       `📅 Tarikh: ${entry.lossDateTime || 'N/A'}\n\n` +
-      `Agar ye phone unlock hone aaye to ` +
-      `owner se rabta karein: +${waNum}\n\n` +
+      contactLine +
       `🔍 IMEI Check karein:\n` +
       `https://${window.location.hostname}`;
 
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   useEffect(() => {
-    // Simplified query to fix performance and avoiding index requirements
-    const q = query(
-      collection(db, 'phones'),
-      limit(20)
-    );
+    let active = true;
+    const isAdminUser = isVerifiedAdmin(currentUser);
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Report[];
+    const loadPrivateMap = async (): Promise<Record<string, any>> => {
+      if (!currentUser) return {};
+      try {
+        const privQuery = isAdminUser
+          ? query(collection(db, 'phonePrivate'), limit(100))
+          : query(collection(db, 'phonePrivate'), where('userId', '==', currentUser.uid));
+        const privSnap = await getDocs(privQuery);
+        const map: Record<string, any> = {};
+        privSnap.docs.forEach((d) => {
+          map[d.id] = d.data();
+        });
+        return map;
+      } catch {
+        return {};
+      }
+    };
 
-      // Sort client-side by createdAt to bypass server-side index requirement
+    const q = query(collection(db, 'phones'), limit(20));
+
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
+      const privateMap = await loadPrivateMap();
+      if (!active) return;
+
+      const data = snapshot.docs.map((docSnap) => {
+        const base = docSnap.data() as Record<string, any>;
+        const priv = privateMap[docSnap.id];
+        return {
+          ...base,
+          ...(priv || {}),
+          id: docSnap.id,
+        } as Report;
+      });
+
       data.sort((a, b) => {
         const timeA = a.createdAt?.seconds || 0;
         const timeB = b.createdAt?.seconds || 0;
@@ -483,30 +526,29 @@ const FeedPage: React.FC = () => {
       setLoading(false);
     });
 
-    // Statistics fetching
-    const unsubscribeTotal = onSnapshot(collection(db, 'phones'), (snap) => {
-      setTotalPhones(snap.size);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, 'phones');
-    });
-
-    const unsubscribeRecovered = onSnapshot(
-      query(collection(db, 'phones'), where('status', '==', 'recovered')),
-      (snap) => {
-        setRecoveredPhones(snap.size);
-      }, (error) => {
-        handleFirestoreError(error, OperationType.GET, 'phones');
+    // Efficient server-side counts (no full-collection download)
+    const loadCounts = async () => {
+      try {
+        const [totalSnap, recoveredSnap] = await Promise.all([
+          getCountFromServer(collection(db, 'phones')),
+          getCountFromServer(query(collection(db, 'phones'), where('status', '==', 'recovered'))),
+        ]);
+        if (!active) return;
+        setTotalPhones(totalSnap.data().count);
+        setRecoveredPhones(recoveredSnap.data().count);
+      } catch (error) {
+        console.warn('Count query error:', error);
       }
-    );
+    };
+    loadCounts();
 
     localStorage.setItem('pakimei_last_visited_feed', Date.now().toString());
 
     return () => {
+      active = false;
       unsubscribe();
-      unsubscribeTotal();
-      unsubscribeRecovered();
     };
-  }, []);
+  }, [currentUser?.uid, currentUser?.email, currentUser?.emailVerified]);
 
   const maskIMEI = (imei: string) => {
     if (!imei) return "●●●●●●●●●●●●●●●";

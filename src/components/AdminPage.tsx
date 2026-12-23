@@ -7,11 +7,8 @@ import {
   onSnapshot, 
   doc, 
   updateDoc, 
-  deleteDoc, 
   orderBy,
-  Timestamp,
-  setDoc,
-  serverTimestamp,
+  writeBatch,
   getDoc
 } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'motion/react';
@@ -47,16 +44,24 @@ import toast from 'react-hot-toast';
 import { formatWhatsAppNumber } from '../constants';
 
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import { isSafeHttpsUrl, isVerifiedAdmin, sanitizeOptionalHttpsUrl } from '../lib/security';
+import MigrationPanel from './MigrationPanel';
 
 const AdminPage: React.FC = () => {
   const { currentUser } = useAuth();
-  const adminEmail = 'sheikhnayab@gmail.com';
-  const isAdminUser = currentUser?.email?.toLowerCase() === adminEmail;
-  const [entries, setEntries] = useState<any[]>([]);
+  const isAdminUser = isVerifiedAdmin(currentUser);
+  const [publicEntries, setPublicEntries] = useState<any[]>([]);
+  const [privateMap, setPrivateMap] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'verified' | 'flagged' | 'pending'>('all');
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
+
+  const entries = publicEntries.map((pub) => ({
+    ...pub,
+    ...(privateMap[pub.id] || {}),
+    id: pub.id,
+  }));
 
   useEffect(() => {
     if (!isAdminUser) {
@@ -64,23 +69,34 @@ const AdminPage: React.FC = () => {
       return;
     }
 
-    const q = query(collection(db, 'phones'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
+    const qPhones = query(collection(db, 'phones'), orderBy('createdAt', 'desc'));
+    const unsubscribePhones = onSnapshot(qPhones, (snapshot) => {
+      const data = snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data()
       }));
-      setEntries(data);
+      setPublicEntries(data);
       setLoading(false);
     }, (error) => {
       handleFirestoreError(error, OperationType.GET, 'phones');
       setLoading(false);
     });
 
+    const unsubscribePrivate = onSnapshot(collection(db, 'phonePrivate'), (snapshot) => {
+      const map: Record<string, any> = {};
+      snapshot.docs.forEach((docSnap) => {
+        map[docSnap.id] = docSnap.data();
+      });
+      setPrivateMap(map);
+    }, (error) => {
+      console.warn('Unable to read phonePrivate:', error);
+    });
+
     return () => {
-      unsubscribe();
+      unsubscribePhones();
+      unsubscribePrivate();
     };
-  }, [currentUser, activeTab, isAdminUser]);
+  }, [currentUser, isAdminUser]);
 
   if (!currentUser || !isAdminUser) {
     return (
@@ -110,28 +126,24 @@ const AdminPage: React.FC = () => {
 
   const handleDelete = async (entryId: string) => {
     try {
-      // Check if admin
-      if (currentUser?.email?.toLowerCase() !== 'sheikhnayab@gmail.com') {
-        toast.error('Sirf admin delete kar sakta hai!');
+      if (!isVerifiedAdmin(currentUser)) {
+        toast.error('Sirf verified admin delete kar sakta hai!');
         return;
       }
 
-      // Confirm before delete
       const confirmed = window.confirm(
-        'Kya aap sure hain? Ye entry permanently delete ho jaye gi.'
+        'Kya aap sure hain? Ye entry permanently delete ho jaye gi. (Backup safe rahega)'
       );
       if (!confirmed) return;
 
       const t = toast.loading("Delete ho raha hai...");
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'phones', entryId));
+      batch.delete(doc(db, 'phonePrivate', entryId));
+      await batch.commit();
 
-      // Delete from Firestore
-      await deleteDoc(doc(db, 'phones', entryId));
-      
-      // Remove from local state immediately
-      setEntries(prev => prev.filter(e => e.id !== entryId));
-      
+      setPublicEntries(prev => prev.filter(e => e.id !== entryId));
       toast.success('Entry delete ho gayi! ✅', { id: t });
-      
     } catch (err: any) {
       console.error('Delete error:', err.code, err.message);
       toast.error('Delete nahi hua: ' + err.message);
@@ -142,7 +154,67 @@ const AdminPage: React.FC = () => {
     const t = toast.loading("Saving changes...");
     try {
       const { id, ...data } = updatedData;
-      await updateDoc(doc(db, 'phones', id), data);
+      const existingPub = publicEntries.find((e) => e.id === id) || {};
+      const existingPriv = privateMap[id] || {};
+      const batch = writeBatch(db);
+
+      const publicDoc: Record<string, any> = {
+        userId: String(data.userId || existingPub.userId || '').slice(0, 128),
+        brand: String(data.brand || existingPub.brand || 'Unknown').slice(0, 60),
+        model: String(data.model || '').slice(0, 100),
+        color: String(data.color || '').slice(0, 50),
+        city: String(data.city || existingPub.city || 'Unknown').slice(0, 80),
+        imei: String(data.imei || existingPub.imei || '').replace(/\D/g, '').slice(0, 15),
+        imei2: /^\d{15}$/.test(String(data.imei2 || existingPub.imei2 || ''))
+          ? String(data.imei2 || existingPub.imei2)
+          : '',
+        reportType: data.reportType === 'lost' ? 'lost' : 'stolen',
+        lossDateTime: String(data.lossDateTime || existingPub.lossDateTime || '').slice(0, 64),
+        lossLocation: String(data.lossLocation || '').slice(0, 200),
+        description: String(data.description || '').slice(0, 2000),
+        hasPoliceReport: (data.hasPoliceReport || existingPub.hasPoliceReport) === 'yes' ? 'yes' : 'no',
+        proofType: ['police_report', 'box_image', 'purchase_slip'].includes(data.proofType || existingPub.proofType)
+          ? (data.proofType || existingPub.proofType)
+          : 'box_image',
+        status: ['pending', 'verified', 'flagged', 'recovered'].includes(data.status)
+          ? data.status
+          : (existingPub.status || 'pending'),
+        verified: data.status === 'verified',
+        createdAt: existingPub.createdAt || data.createdAt,
+      };
+      if (existingPub.updatedAt) publicDoc.updatedAt = existingPub.updatedAt;
+      if (existingPub.recoveredAt) publicDoc.recoveredAt = existingPub.recoveredAt;
+      if (existingPub.foundBy) publicDoc.foundBy = existingPub.foundBy;
+      if (existingPub.finderCity) publicDoc.finderCity = existingPub.finderCity;
+      if (typeof existingPub.recoveryNote === 'string') publicDoc.recoveryNote = existingPub.recoveryNote;
+
+      batch.set(doc(db, 'phones', id), publicDoc);
+
+      const privRef = doc(db, 'phonePrivate', id);
+      const privSnap = await getDoc(privRef);
+      if (privSnap.exists() || existingPriv.userId) {
+        const addr = data.address && typeof data.address === 'object'
+          ? data.address
+          : (existingPriv.address && typeof existingPriv.address === 'object' ? existingPriv.address : {});
+        batch.set(privRef, {
+          userId: String(existingPriv.userId || data.userId || existingPub.userId || '').slice(0, 128),
+          userEmail: String(existingPriv.userEmail || data.userEmail || '').slice(0, 200),
+          ownerName: String(data.ownerName || existingPriv.ownerName || 'Unknown').slice(0, 100),
+          nicNumber: String(data.nicNumber || existingPriv.nicNumber || '').slice(0, 30),
+          address: {
+            street: String(addr.street || '').slice(0, 200),
+            town: String(addr.town || '').slice(0, 100),
+            city: String(data.city || addr.city || '').slice(0, 80),
+          },
+          contactNumber: String(data.contactNumber || '').slice(0, 25),
+          whatsappNumber: String(data.whatsappNumber || '').slice(0, 25),
+          selfieImageUrl: sanitizeOptionalHttpsUrl(data.selfieImageUrl ?? existingPriv.selfieImageUrl),
+          proofImageUrl: sanitizeOptionalHttpsUrl(data.proofImageUrl ?? existingPriv.proofImageUrl),
+          createdAt: existingPriv.createdAt || existingPub.createdAt || data.createdAt,
+        });
+      }
+
+      await batch.commit();
       toast.success('Entry updated successfully 💾', { id: t });
       setEditingEntry(null);
     } catch (err) {
@@ -220,6 +292,9 @@ const AdminPage: React.FC = () => {
             />
           </div>
         </div>
+
+        {/* ONE-TIME ADMIN MIGRATION TOOL */}
+        <MigrationPanel />
 
         {/* STATS GRID */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -449,11 +524,11 @@ const AdminEntryCard = ({ entry, idx, onStatusUpdate, onDelete, onEdit, formatDa
       {/* CARD CONTENT */}
       <div className="p-8">
         {/* Profile Section */}
-        {entry.selfieImageUrl && entry.selfieImageUrl !== 'uploading' && (
+        {isSafeHttpsUrl(entry.selfieImageUrl) && (
           <div className="flex items-center gap-4 mb-8 p-3 bg-white/5 rounded-2xl border border-white/10 w-fit pr-8">
             <div 
               className="relative cursor-pointer group/selfie flex-shrink-0"
-              onClick={() => window.open(entry.selfieImageUrl, '_blank')}
+              onClick={() => window.open(entry.selfieImageUrl, '_blank', 'noopener,noreferrer')}
               title="View full-size selfie"
             >
               <img
@@ -621,7 +696,7 @@ const InfoRow = ({ label, value, icon, link, linkText, bold, highlight }: any) =
 );
 
 const MediaBlock = ({ label, src, circular }: any) => {
-  const isMissing = !src || src === 'uploading' || src === '';
+  const isMissing = !isSafeHttpsUrl(src);
   
   return (
     <div className="space-y-3">

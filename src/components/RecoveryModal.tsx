@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, CheckCircle2, ChevronLeft, MapPin, MessageSquare, Info } from 'lucide-react';
-import { doc, updateDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
+import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
 interface RecoveryModalProps {
@@ -12,6 +13,7 @@ interface RecoveryModalProps {
 }
 
 const RecoveryModal: React.FC<RecoveryModalProps> = ({ isOpen, onClose, entry }) => {
+  const { currentUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     foundBy: 'Unlock Technician ke zariye',
@@ -21,6 +23,10 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({ isOpen, onClose, entry })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentUser) {
+      toast.error('Login karna zaroori hai.');
+      return;
+    }
     if (!form.finderCity.trim()) {
       toast.error('Kahan se mila? City batayein.');
       return;
@@ -30,28 +36,31 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({ isOpen, onClose, entry })
     const t = toast.loading("Recording your success story...");
 
     try {
-      // Update phone status to 'recovered'
-      await updateDoc(doc(db, 'phones', entry.id), {
+      const batch = writeBatch(db);
+      const recoveryRef = doc(collection(db, 'recoveries'));
+
+      batch.update(doc(db, 'phones', entry.id), {
         status: 'recovered',
         recoveredAt: serverTimestamp(),
-        foundBy: form.foundBy,
-        finderCity: form.finderCity,
-        recoveryNote: form.recoveryNote
+        foundBy: form.foundBy.slice(0, 100),
+        finderCity: form.finderCity.trim().slice(0, 100),
+        recoveryNote: form.recoveryNote.trim().slice(0, 1000)
       });
-      
-      // Add to recoveries collection
-      await addDoc(collection(db, 'recoveries'), {
+
+      batch.set(recoveryRef, {
         phoneId: entry.id,
-        ownerName: entry.ownerName,
-        brand: entry.brand,
-        model: entry.model,
-        city: entry.address?.city || entry.city || 'Unknown',
-        foundBy: form.foundBy,
-        finderCity: form.finderCity,
-        recoveryNote: form.recoveryNote,
+        ownerId: currentUser.uid,
+        brand: String(entry.brand || 'Unknown').slice(0, 60),
+        model: String(entry.model || '').slice(0, 100),
+        city: String(entry.address?.city || entry.city || 'Unknown').slice(0, 80),
+        foundBy: form.foundBy.slice(0, 100),
+        finderCity: form.finderCity.trim().slice(0, 100),
+        recoveryNote: form.recoveryNote.trim().slice(0, 1000),
         recoveredAt: serverTimestamp()
       });
-      
+
+      await batch.commit();
+
       toast.success('🎉 Mubarak Ho! Aapki story record ho gayi!', { id: t });
       onClose();
     } catch (error: any) {
