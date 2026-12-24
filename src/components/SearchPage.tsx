@@ -33,21 +33,57 @@ const formatDate = (dateValue: any) => {
   }
 };
 
-const shareOnWhatsApp = (entry: any, includePrivateContact = false) => {
-  const safeImei = includePrivateContact ? entry.imei : maskImeiValue(entry.imei);
-  const waNum = includePrivateContact && entry.whatsappNumber ? formatWhatsAppNumber(entry.whatsappNumber) : '';
-  const contactLine = waNum ? `Agar ye phone unlock hone aaye to owner se rabta karein: +${waNum}\n\n` : '';
-  const message =
-    `🚨 *Chori Shuda Phone Alert — PakIMEI*\n\n` +
-    `📱 Phone: ${entry.brand}${includePrivateContact && entry.model ? ' ' + entry.model : ''}\n` +
-    `🔢 IMEI: ${safeImei}\n` +
-    `📍 City: ${entry.city || 'N/A'}\n` +
-    `📅 Tarikh: ${formatDate(entry.lossDateTime) || 'N/A'}\n\n` +
-    contactLine +
-    `🔍 IMEI Check karein:\n` +
-    `https://${window.location.hostname}`;
+const formatShareDate = (dateValue: any): string => {
+  if (!dateValue) return 'N/A';
+  try {
+    let date: Date;
+    if (dateValue && typeof dateValue.toDate === 'function') {
+      date = dateValue.toDate();
+    } else if (dateValue instanceof Date) {
+      date = dateValue;
+    } else {
+      date = new Date(dateValue);
+    }
+    if (isNaN(date.getTime())) return String(dateValue);
 
-  const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    const day = date.getDate();
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+    const rawHours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const period = rawHours >= 12 ? 'PM' : 'AM';
+    const hours12 = rawHours % 12 === 0 ? 12 : rawHours % 12;
+
+    return `${day} ${month} ${year}, ${hours12}:${minutes} ${period}`;
+  } catch {
+    return String(dateValue);
+  }
+};
+
+const shareOnWhatsApp = (entry: any) => {
+  const alertType = entry.reportType === 'lost' ? 'Gumshuda' : 'Chori Shuda';
+  const phoneName = [entry.brand, entry.model].filter(Boolean).join(' ').trim() || 'Unknown';
+  const maskedImei = maskImeiValue(entry.imei);
+  const city = entry.city || 'N/A';
+  const dateText = formatShareDate(entry.lossDateTime || entry.dateStolen);
+
+  const message =
+    `\u{1F6A8} *${alertType} Phone Alert* \u{1F6A8}\n` +
+    `*PakIMEI Community Registry*\n\n` +
+    `\u{1F4F1} *Phone:* ${phoneName}\n` +
+    `\u{1F522} *IMEI:* ${maskedImei}\n` +
+    `\u{1F4CD} *City:* ${city}\n` +
+    `\u{1F5D3}\u{FE0F} *Waqiye ki Tareekh:* ${dateText}\n\n` +
+    `\u{26A0}\u{FE0F} Ye phone khareedne ya repair karne se pehle IMEI zaroor check karein:\n` +
+    `\u{1F449} https://pakimei.vercel.app\n\n` +
+    `Maloomat ho to police ya CPLC ko ittila dein.\n` +
+    `\u{1F91D} *Aage share karein, kisi ki madad ho sakti hai.*`;
+
+  const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
@@ -560,7 +596,7 @@ const Search: React.FC = () => {
                     </a>
                   )}
                   <button
-                    onClick={() => shareOnWhatsApp(result, canViewPrivate)}
+                    onClick={() => shareOnWhatsApp(result)}
                     className="flex-1 flex items-center justify-center gap-3 glass text-[#25D366] py-4 rounded-2xl font-black uppercase tracking-widest text-sm border border-[#25D366]/30 hover:bg-[#25D366]/10 transition-all"
                   >
                     💬 WhatsApp Share
