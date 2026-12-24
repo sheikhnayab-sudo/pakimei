@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { 
@@ -57,6 +58,7 @@ const Register: React.FC = () => {
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [proofOption, setProofOption] = useState<string>('');
   const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
   const isSubmitting = useRef(false);
 
   const checkIfSaved = async (imei: string) => {
@@ -291,6 +293,11 @@ const Register: React.FC = () => {
       return;
     }
 
+    if (!agreedToPrivacy) {
+      toast.error('Please agree to the Privacy Policy and disclaimer before submitting. / Submit karne se pehle Privacy Policy se ittefaq karein.');
+      return;
+    }
+
     setLoading(true);
     isSubmitting.current = true;
     const statusToast = toast.loading("Processing your request...");
@@ -474,6 +481,7 @@ const Register: React.FC = () => {
       setUploadProgress(0);
       setUploadSuccess(false);
       setProofOption('');
+      setAgreedToPrivacy(false);
 
       // Send Email
       sendConfirmationEmail({
@@ -563,6 +571,14 @@ const Register: React.FC = () => {
               <ShieldCheck size={26} />
               {t('auth_login')}
             </button>
+          <div className="mt-8 w-full rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-left text-xs leading-relaxed text-white/80">
+            <p className="font-bold text-amber-300">
+              Disclaimer: PakIMEI is a private, free service — not a government, police, PTA, or official CPLC website. It does not track phones. You must still report theft to police or CPLC.
+            </p>
+            <p className="mt-1.5 text-white/75">
+              Wazaahat: PakIMEI aik private aur free service hai — sarkari, police, PTA ya official CPLC website nahi hai. Yeh phone track nahi karta. Chori ki report police station ya CPLC mein zaroor darj karwayein.
+            </p>
+          </div>
         </motion.div>
       </div>
     );
@@ -575,10 +591,24 @@ const Register: React.FC = () => {
         animate={{ opacity: 1, y: 0 }}
         className="text-center mb-8 md:mb-12"
       >
-        <span className="text-pak-teal text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] mb-3 sm:mb-4 block">Secure Registry</span>
+        <span className="text-pak-teal text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] mb-3 sm:mb-4 block">Private Community Registry</span>
         <h2 className="font-display text-3xl font-extrabold text-white sm:text-6xl tracking-tight drop-shadow-lg">{t('reg_title')}</h2>
         <p className="mt-4 text-white/70 text-base sm:text-xl font-medium max-w-2xl mx-auto px-4">{t('reg_desc')}</p>
       </motion.div>
+
+      <div className="mb-8 rounded-3xl border border-amber-400/30 bg-amber-500/10 p-5 md:p-6 text-xs sm:text-sm leading-relaxed text-white/85">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="text-amber-300 shrink-0 mt-0.5" size={22} />
+          <div className="space-y-1.5">
+            <p className="font-bold text-amber-300">
+              Disclaimer: PakIMEI is a private, free service — not a government, police, PTA, or official CPLC website. It does not track phones or guarantee recovery. Users must still report theft to police or CPLC.
+            </p>
+            <p className="text-white/75">
+              Wazaahat: PakIMEI aik private aur free service hai — yeh sarkari, police, PTA ya official CPLC website nahi hai. Yeh phone track nahi karta aur na hi recovery ki guarantee deta hai. Chori ki report apne qareebi police station ya CPLC mein zaroor darj karwayein.
+            </p>
+          </div>
+        </div>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* GROUP 1: OWNER */}
@@ -1107,10 +1137,43 @@ const Register: React.FC = () => {
           <SelfieCapture onCapture={(file) => setSelfieFile(file)} />
         </section>
 
-        <div className="pt-4">
+        <div className="pt-4 space-y-6">
+          <label
+            htmlFor="privacy-agree-checkbox"
+            className="flex items-start gap-3.5 rounded-2xl border border-white/15 bg-white/5 p-5 cursor-pointer hover:border-pak-teal/40 transition-all"
+          >
+            <input
+              id="privacy-agree-checkbox"
+              type="checkbox"
+              required
+              checked={agreedToPrivacy}
+              onChange={(e) => setAgreedToPrivacy(e.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-teal-400 cursor-pointer"
+            />
+            <span className="text-xs sm:text-sm leading-relaxed text-white/80">
+              <strong className="text-white">I agree</strong> to the{' '}
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-pak-teal font-bold underline hover:text-white">
+                Privacy Policy
+              </Link>{' '}
+              and{' '}
+              <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-pak-teal font-bold underline hover:text-white">
+                Terms of Service
+              </Link>
+              . I understand PakIMEI is a private, free community service (not government, police, or CPLC), does not track phones, and that my submitted device details are searchable while my personal info is restricted to me and the admin.
+              <br />
+              <span className="block mt-1.5 text-white/65">
+                Main{' '}
+                <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-pak-teal font-bold underline hover:text-white">
+                  Privacy Policy
+                </Link>{' '}
+                se ittefaq karta/karti hoon. Mujhe maloom hai ke PakIMEI aik private, free service hai (sarkari, police ya CPLC website nahi), phone track nahi karta, aur main sirf apne mobile ki sahih maloomat de raha/rahi hoon.
+              </span>
+            </span>
+          </label>
+
           <button
             type="submit"
-            disabled={loading || rateLimited || (formData.hasPoliceReport === 'no' && proofOption === 'none')}
+            disabled={loading || rateLimited || !agreedToPrivacy || (formData.hasPoliceReport === 'no' && proofOption === 'none')}
             className="btn-glass-primary flex w-full items-center justify-center gap-3 rounded-2xl py-6 text-2xl font-black uppercase tracking-[0.2em] text-white disabled:opacity-50 disabled:translate-y-0 disabled:cursor-not-allowed"
           >
             {loading ? (
@@ -1130,10 +1193,13 @@ const Register: React.FC = () => {
           <div className="mt-8 flex items-start gap-4 rounded-3xl bg-white/5 p-8 border border-white/10 backdrop-blur-md">
             <ShieldCheck className="text-pak-teal shrink-0" size={32} />
             <div>
-              <p className="text-sm font-bold text-white uppercase tracking-widest mb-2">Accountability Notice</p>
+              <p className="text-sm font-bold text-white uppercase tracking-widest mb-2">Submission Notice</p>
               <p className="text-base text-white/70 leading-relaxed font-medium">
-                Your report is being submitted as <span className="text-pak-teal font-bold">{currentUser.email}</span>. 
-                Providing false information in a national registry is a punishable offense. IP addresses are logged for forensic verification.
+                Your report is being submitted using your Google account (<span className="text-pak-teal font-bold">{currentUser.email}</span>).
+                Please submit accurate details for your own device only. False or misleading entries may be removed.
+              </p>
+              <p className="mt-2 text-sm text-white/60 leading-relaxed">
+                Aapki entry aapke Google account se submit ho rahi hai. Baraye meharbani sirf apne phone ki sahih tafseelat dein — ghalat ya fake entries hatayi ja sakti hain.
               </p>
             </div>
           </div>

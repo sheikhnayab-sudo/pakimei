@@ -20,6 +20,15 @@ const TermsOfService: React.FC = () => {
           </p>
         </motion.div>
 
+        <div className="mb-10 rounded-3xl border border-amber-400/30 bg-amber-500/10 p-6 text-sm leading-relaxed text-white/85">
+          <p className="font-bold text-amber-300">
+            Disclaimer: PakIMEI is a private, free service — not a government, police, PTA, or official CPLC website. It does not track phones. Users must still report theft to police or CPLC.
+          </p>
+          <p className="mt-1.5 text-white/75">
+            Wazaahat: PakIMEI aik private aur free service hai — sarkari, police, PTA ya official CPLC website nahi hai. Yeh phone track nahi karta. Chori ki report police ya CPLC mein zaroor darj karwayein.
+          </p>
+        </div>
+
         <div className="space-y-12">
           {/* English Section */}
           <section className="glass rounded-3xl p-8 border border-white/10 shadow-2xl">

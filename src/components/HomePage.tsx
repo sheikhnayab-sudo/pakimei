@@ -117,7 +117,7 @@ const Home: React.FC = () => {
                 <span className="opacity-20">|</span>
                 <span>Instant Result</span>
                 <span className="opacity-20">|</span>
-                <span>Technician Verified</span>
+                <span>Community Reported</span>
               </div>
 
               {/* LIVE STATS */}

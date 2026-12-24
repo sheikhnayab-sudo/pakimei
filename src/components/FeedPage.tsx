@@ -151,7 +151,7 @@ const PhoneCard = memo(({
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[9px] font-black uppercase tracking-widest text-teal-400 bg-teal-400/5 border border-teal-400/10 px-1.5 py-0.5 rounded inline-block leading-none mb-1">
-              🛡️ VERIFIED OWNER
+              👤 OWNER ENTRY
             </div>
             <div className="font-display font-black text-white text-base truncate leading-snug">
               {report.ownerName || 'Private'}

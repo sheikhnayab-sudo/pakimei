@@ -16,7 +16,7 @@ const AboutUs: React.FC = () => {
             About <span className="text-pak-teal">Us</span>
           </h1>
           <p className="text-xl text-white/60 max-w-2xl mx-auto font-medium">
-            The story behind Pakistan's first community-driven IMEI registry.
+            The story behind a private, free community-driven IMEI registry.
           </p>
         </motion.div>
 
@@ -36,13 +36,13 @@ const AboutUs: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-white/70">
                 <div className="space-y-4">
                   <h3 className="text-white font-bold text-lg border-b border-pak-teal/20 pb-2">English</h3>
-                  <p>PakIMEI was created by <span className="text-pak-teal font-bold">Sheikh Nayab</span> from Karachi. As a mobile software professional with years of experience, Sheikh witnessed countless people losing their expensive phones with no system to track or block them locally across independent workshops.</p>
-                  <p>In 2025, the platform was launched with a simple mission: Use the power of community to reduce mobile theft in Pakistan by connecting victims directly with technicians.</p>
+                  <p>PakIMEI was created by <span className="text-pak-teal font-bold">Sheikh Nayab</span> from Karachi. As a mobile software professional, Sheikh witnessed many people losing their phones with no simple way for independent workshops to check whether a device had been reported lost or stolen.</p>
+                  <p>In 2025, this private, free platform was launched to let people submit and search lost or stolen IMEI reports. PakIMEI is not a government, police, PTA, or CPLC service and does not track phones.</p>
                 </div>
                 <div className="space-y-4">
                   <h3 className="text-white font-bold text-lg border-b border-pak-teal/20 pb-2">Roman Urdu</h3>
-                  <p>PakIMEI Karachi ke rehne walay <span className="text-pak-teal font-bold">Sheikh Nayab</span> ne banayi hai. Mobile software ki field mein barson ke tajurbe ke baad, unhon ne dekha ke log mehngay phones kho dete hain lekin koi aisa system nahi jo local workshops par tracking mein madad karay.</p>
-                  <p>2025 mein is platform ka aghaz hua takay Pakistan mein mobile chori ko roka ja sakay. Hamara maqsad logon aur technicians ko aapas mein jorna hai.</p>
+                  <p>PakIMEI Karachi ke rehne walay <span className="text-pak-teal font-bold">Sheikh Nayab</span> ne banayi hai. Unhon ne dekha ke log apne phones kho dete hain lekin local workshops ke paas aasan tariqa nahi hota ke check kar sakein phone chori ya gumshuda report hua hai ya nahi.</p>
+                  <p>2025 mein yeh private aur free platform shuru kiya gaya takay log reports darj aur check kar sakein. Yeh sarkari, police, PTA ya CPLC website nahi hai aur phone track nahi karta.</p>
                 </div>
               </div>
             </div>
@@ -56,8 +56,8 @@ const AboutUs: React.FC = () => {
                 <h3 className="text-xl font-black uppercase tracking-tight">Our Mission</h3>
               </div>
               <div className="space-y-4 text-sm text-white/70">
-                <p><span className="text-white font-bold">EN:</span> To empower every Pakistani to protect their digital identity and device ownership through a transparent, community-verified registry.</p>
-                <p><span className="text-white font-bold">UR:</span> Har Pakistani ko is qabil banana ke woh apni digital pehchan aur mobile ki milkiyat ko aik transparent system ke zariye mehfooz kar sakay.</p>
+                <p><span className="text-white font-bold">EN:</span> To offer a private, free community registry where users can report and check lost or stolen IMEIs alongside official police or CPLC reporting.</p>
+                <p><span className="text-white font-bold">UR:</span> Aik private aur free community registry faraham karna jahan log police ya CPLC report ke saath gumshuda ya chori shuda IMEI darj aur check kar sakein.</p>
               </div>
             </section>
 
@@ -67,8 +67,8 @@ const AboutUs: React.FC = () => {
                 <h3 className="text-xl font-black uppercase tracking-tight">Our Vision</h3>
               </div>
               <div className="space-y-4 text-sm text-white/70">
-                <p><span className="text-white font-bold">EN:</span> A Pakistan where every mobile technician checks the PakIMEI registry before unlocking or servicing a device, making stolen phones impossible to resell.</p>
-                <p><span className="text-white font-bold">UR:</span> Aik aisa Pakistan jahan har mobile technician kisi bhi phone ko kholnay se pehle PakIMEI check karay, takay chori shuda mobile bechna namumkin ho jaye.</p>
+                <p><span className="text-white font-bold">EN:</span> Encouraging technicians and buyers to check IMEI reports before unlocking or purchasing, helping discourage resale of reported devices. Recovery is not guaranteed.</p>
+                <p><span className="text-white font-bold">UR:</span> Technicians aur khareedaron ko hosla dena ke unlock ya khareedne se pehle IMEI check karein, takay reported phones ki khareed-o-farokht mushkil ho sake. Recovery ki guarantee nahi hai.</p>
               </div>
             </section>
           </div>
@@ -80,8 +80,8 @@ const AboutUs: React.FC = () => {
               <h2 className="text-2xl font-black text-white uppercase tracking-tight">Community Power</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-white/70">
-              <p><span className="text-white font-bold">EN:</span> This platform is built for you. By registering your lost devices here, you are alerting thousands of shopkeepers and potential buyers about the status of your phone.</p>
-              <p><span className="text-white font-bold">UR:</span> Yeh platform aap ke liye bana hai. Jab aap apna phone yahan register karte hain, toh aap hazaron dukan-daron aur khareedaron ko hoshyar kar dete hain.</p>
+              <p><span className="text-white font-bold">EN:</span> This platform is built for the community. By adding a report here, it becomes searchable for shopkeepers, technicians, and buyers who use this website.</p>
+              <p><span className="text-white font-bold">UR:</span> Yeh platform community ke liye bana hai. Jab aap apni report yahan darj karte hain, toh is website par search karne walay dukan-dar, technicians aur khareedar usay dekh sakte hain.</p>
             </div>
           </section>
         </div>

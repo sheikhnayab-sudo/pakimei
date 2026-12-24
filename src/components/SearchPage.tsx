@@ -134,13 +134,20 @@ const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ 
           </div>
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-3">
           <button
             onClick={() => shareOnWhatsApp(result)}
             className="w-full flex items-center justify-center gap-3 bg-[#25D366]/20 text-[#25D366] py-5 rounded-2xl font-black uppercase tracking-widest text-sm border border-[#25D366]/30 hover:bg-[#25D366]/30 transition-all shadow-xl"
           >
             💬 WhatsApp Pe Alert Share Karein
           </button>
+
+          <Link
+            to={`/contact?imei=${encodeURIComponent(String(result.imei || '').replace(/\D/g, '').slice(0, 15))}&reason=wrong-entry`}
+            className="w-full flex items-center justify-center gap-2 bg-amber-500/15 text-amber-300 py-4 rounded-2xl font-bold uppercase tracking-widest text-xs border border-amber-400/30 hover:bg-amber-500/25 transition-all"
+          >
+            <AlertTriangle size={16} /> Report a wrong entry / Ghalat entry report karein
+          </Link>
         </div>
 
         {/* Login Prompt Overlay */}
@@ -149,10 +156,10 @@ const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ 
             <div className="absolute inset-0 bg-pak-orange/5 pointer-events-none"></div>
             <Lock className="mx-auto text-pak-orange mb-4 shadow-orange-500/50 drop-shadow-lg" size={40} />
             <h4 className="text-xl font-black text-white uppercase tracking-tight mb-2">
-              🔒 PURI DETAILS DEKHNE KE LIYE ACCOUNT BANANA ZARORI HAI
+              🔒 MAZEED DEVICE DETAILS KE LIYE LOGIN KAREIN
             </h4>
-            <p className="text-white/60 mb-8 max-w-sm mx-auto font-medium">
-              Information aur contact details mehdood hain. Bilkul muft account banayein aur full access hasil karein.
+            <p className="text-white/60 mb-8 max-w-sm mx-auto font-medium text-sm">
+              Owner ki zati maloomat (CNIC, address, phone, photos) login ke baad bhi sirf owner aur verified admin ko hi nazar aati hain.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <button
@@ -569,6 +576,13 @@ const Search: React.FC = () => {
                   </button>
                 )}
 
+                <Link
+                  to={`/contact?imei=${encodeURIComponent(String(result.imei || imei).replace(/\D/g, '').slice(0, 15))}&reason=wrong-entry`}
+                  className="mt-4 w-full flex items-center justify-center gap-2 bg-amber-500/15 text-amber-300 py-4 rounded-2xl font-bold uppercase tracking-widest text-xs border border-amber-400/30 hover:bg-amber-500/25 transition-all"
+                >
+                  <AlertTriangle size={16} /> Report a wrong entry / Ghalat entry report karein
+                </Link>
+
                 {currentUser && currentUser.uid === result.userId && result.status !== 'recovered' && (
                   <button
                     onClick={() => setIsRecoveryModalOpen(true)}
@@ -618,10 +632,10 @@ const Search: React.FC = () => {
                   </div>
                 </div>
                 <div className="max-w-md">
-                   <p className="text-white/40 text-sm font-black uppercase tracking-widest mb-3">Authenticated Device Verification</p>
+                   <p className="text-white/40 text-sm font-black uppercase tracking-widest mb-3">PakIMEI Community Registry Search</p>
                    <p className="text-white text-3xl font-mono tracking-widest font-black italic drop-shadow-xl">{imei}</p>
                    <div className="mt-8 flex items-center justify-center gap-3 text-pak-teal text-sm font-black bg-pak-teal/20 px-8 py-3 rounded-full border border-pak-teal/30 shadow-lg shadow-pak-teal/10">
-                     <ShieldAlert size={18} /> NO MATCHING THEFT RECORDS
+                     <ShieldAlert size={18} /> NO REPORT FOUND ON PAKIMEI
                    </div>
                 </div>
               </div>
