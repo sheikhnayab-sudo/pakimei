@@ -70,7 +70,10 @@ const PrivacyPolicy: React.FC = () => {
                     <strong className="text-white">Google Sign-In details:</strong> Google account UID, email address, display name, profile photo URL, and email verification status (via Firebase Authentication).
                   </li>
                   <li>
-                    <strong className="text-white">Fake-entry & recovery reports:</strong> If a logged-in user flags an entry, we store the entry ID, reporter UID, reporter email, reason, and timestamp. If an owner marks a phone recovered, we store the device brand, model, city, how it was found, finder city, optional note, and timestamp.
+                    <strong className="text-white">Fake-entry &amp; recovery reports:</strong> If a logged-in user flags an entry, we store the entry ID, reporter UID, reporter email, reason, and timestamp. If an owner marks a phone recovered, we store the device brand, model, city, how it was found, finder city, optional note, and timestamp.
+                  </li>
+                  <li>
+                    <strong className="text-white">Shop alerts (<code>shopAlerts</code>):</strong> If a verified signed-in user submits &ldquo;Ye phone meri dukaan par hai&rdquo;, we store the report ID, IMEI, reporter UID and email, shop name, contact person, shop phone number, shop address, optional note, status (pending/handled), and timestamps.
                   </li>
                   <li>
                     <strong className="text-white">Browser storage:</strong> We save your language choice (<code>pakimei_lang</code>), theme (<code>theme</code>), last feed visit time, and local submission timestamps (for basic daily rate limiting) in your browser&apos;s localStorage. One-time reload and error-alert guards are stored in sessionStorage.
@@ -112,6 +115,9 @@ const PrivacyPolicy: React.FC = () => {
                   <li>
                     <strong className="text-white">Flagged archive (<code>flagged</code>):</strong> Readable only by the entry owner and the verified admin.
                   </li>
+                  <li>
+                    <strong className="text-white">Shop alerts (<code>shopAlerts</code>) — Admin Only:</strong> Shop alert submissions are readable, updatable, and deletable <strong>only</strong> by the verified admin (<span className="text-pak-teal font-semibold">sheikhnayab@gmail.com</span>). Shopkeepers cannot read submitted alerts and are never shown the phone owner&apos;s private details.
+                  </li>
                 </ul>
               </div>
 
@@ -127,7 +133,7 @@ const PrivacyPolicy: React.FC = () => {
                     <strong className="text-white">Cloudinary:</strong> Receives uploaded proof files (in <code className="text-pak-teal">pakimei/proofs</code>) and live selfie photos (in <code className="text-pak-teal">pakimei/selfies</code>) directly from your browser and returns HTTPS URLs.
                   </li>
                   <li>
-                    <strong className="text-white">EmailJS:</strong> Receives confirmation email fields (your email, owner name, phone brand/model, IMEI, city, report type, reference ID, WhatsApp number, date) to send confirmation emails. If an error alert template is configured, it may also receive unexpected error details sent to the admin email.
+                    <strong className="text-white">EmailJS:</strong> Receives confirmation email fields (your email, owner name, phone brand/model, IMEI, city, report type, reference ID, WhatsApp number, date) to send confirmation emails. For shop alerts, if configured, EmailJS sends only the shop details, IMEI, report ID, and reporter email to the admin — <strong>never</strong> the owner&apos;s details. If an error alert template is configured, it may also receive unexpected error details sent to the admin email.
                   </li>
                   <li>
                     <strong className="text-white">Vercel &amp; Vercel Analytics:</strong> Hosts this site and collects aggregate/anonymous site usage analytics (page views and performance metrics).
@@ -139,7 +145,7 @@ const PrivacyPolicy: React.FC = () => {
                     <strong className="text-white">Google Fonts:</strong> Loads web fonts (Outfit and Plus Jakarta Sans).
                   </li>
                   <li>
-                    <strong className="text-white">WhatsApp (only if you click):</strong> Opening a share/confirmation button launches WhatsApp (<code className="text-pak-teal">wa.me</code>) with a pre-filled message that you decide whether to send.
+                    <strong className="text-white">WhatsApp (only if you click):</strong> Opening a share, confirmation, or &ldquo;Admin ko WhatsApp karein&rdquo; button launches WhatsApp (<code className="text-pak-teal">wa.me</code>) with a pre-filled message (shop alerts include shop details, IMEI, and report ID only — never owner details) that you decide whether to send.
                   </li>
                 </ul>
                 <p className="mt-3 text-sm text-white/60">
@@ -202,6 +208,9 @@ const PrivacyPolicy: React.FC = () => {
                     <strong className="text-white">Fake-entry aur recovery reports:</strong> Agar koi logged-in user kisi entry ko report kare to entry ID, reporter UID, reporter email, wajah aur waqt save hota hai. Agar owner phone milne ki ittila de to brand, model, shehar, kaise mila, milne ka shehar, optional note aur waqt save hota hai.
                   </li>
                   <li>
+                    <strong className="text-white">Shop alerts (<code>shopAlerts</code>):</strong> Agar koi verified logged-in user &ldquo;Ye phone meri dukaan par hai&rdquo; form submit kare to report ID, IMEI, reporter UID aur email, dukaan ka naam, contact person, dukaan ka phone number, dukaan ka pata, optional note, status (pending/handled) aur timestamps save hote hain.
+                  </li>
+                  <li>
                     <strong className="text-white">Browser storage:</strong> Language (<code>pakimei_lang</code>), theme (<code>theme</code>), aakhri feed visit ka waqt, aur daily limit ke liye local timestamps localStorage mein save hote hain. One-time reload aur error alert guards sessionStorage mein hote hain.
                   </li>
                   <li>
@@ -241,6 +250,9 @@ const PrivacyPolicy: React.FC = () => {
                   <li>
                     <strong className="text-white">Flagged archive (<code>flagged</code>):</strong> Sirf entry owner aur verified admin ke liye readable.
                   </li>
+                  <li>
+                    <strong className="text-white">Shop alerts (<code>shopAlerts</code>) — Sirf Admin:</strong> Shop alerts sirf verified admin (<span className="text-pak-teal font-semibold">sheikhnayab@gmail.com</span>) hi read, update ya delete kar sakta hai. Dukandar alerts wapas nahi parh sakte aur unhein owner ki zati maloomat kabhi nahi dikhayi jati.
+                  </li>
                 </ul>
               </div>
 
@@ -256,7 +268,7 @@ const PrivacyPolicy: React.FC = () => {
                     <strong className="text-white">Cloudinary:</strong> Proof files (<code className="text-pak-teal">pakimei/proofs</code>) aur live selfie (<code className="text-pak-teal">pakimei/selfies</code>) aapke browser se seedhi Cloudinary par upload hoti hain.
                   </li>
                   <li>
-                    <strong className="text-white">EmailJS:</strong> Tasdeeqi email bhejne ke liye (aapka email, naam, phone brand/model, IMEI, shehar, report ki qism, reference ID, WhatsApp number aur tareekh). Agar error alert template configured ho to unexpected error ki maloomat admin email par bheji ja sakti hain.
+                    <strong className="text-white">EmailJS:</strong> Tasdeeqi email bhejne ke liye (aapka email, naam, phone brand/model, IMEI, shehar, report ki qism, reference ID, WhatsApp number aur tareekh). Shop alert ke liye (agar configured ho) sirf dukaan ki tafseel, IMEI, report ID aur reporter email admin ko bheji jati hain — owner ki maloomat <strong>kabhi nahi</strong>. Agar error alert template configured ho to unexpected error ki maloomat admin email par bheji ja sakti hain.
                   </li>
                   <li>
                     <strong className="text-white">Vercel &amp; Vercel Analytics:</strong> Website hosting aur anonymous usage analytics (page views waghera) ke liye.
@@ -268,7 +280,7 @@ const PrivacyPolicy: React.FC = () => {
                     <strong className="text-white">Google Fonts:</strong> Fonts (Outfit aur Plus Jakarta Sans) load karne ke liye.
                   </li>
                   <li>
-                    <strong className="text-white">WhatsApp (sirf agar aap click karein):</strong> Share ya confirmation button dabane par WhatsApp (<code className="text-pak-teal">wa.me</code>) khulta hai jahan message bhejna aap ki marzi hai.
+                    <strong className="text-white">WhatsApp (sirf agar aap click karein):</strong> Share, confirmation ya &ldquo;Admin ko WhatsApp karein&rdquo; button dabane par WhatsApp (<code className="text-pak-teal">wa.me</code>) khulta hai jahan message bhejna aap ki marzi hai (shop alert WhatsApp mein sirf dukaan ki tafseel, IMEI aur report ID hoti hai — owner ki maloomat nahi).
                   </li>
                 </ul>
                 <p className="mt-3 text-sm text-white/60">

@@ -9,7 +9,8 @@ import {
   updateDoc, 
   orderBy,
   writeBatch,
-  getDoc
+  getDoc,
+  serverTimestamp
 } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -38,7 +39,8 @@ import {
   Edit,
   X,
   Save,
-  Trash
+  Trash,
+  Store
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatWhatsAppNumber } from '../constants';
@@ -52,6 +54,8 @@ const AdminPage: React.FC = () => {
   const isAdminUser = isVerifiedAdmin(currentUser);
   const [publicEntries, setPublicEntries] = useState<any[]>([]);
   const [privateMap, setPrivateMap] = useState<Record<string, any>>({});
+  const [shopAlerts, setShopAlerts] = useState<any[]>([]);
+  const [markingAlertId, setMarkingAlertId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'verified' | 'flagged' | 'pending'>('all');
@@ -92,9 +96,21 @@ const AdminPage: React.FC = () => {
       console.warn('Unable to read phonePrivate:', error);
     });
 
+    const qShopAlerts = query(collection(db, 'shopAlerts'), orderBy('createdAt', 'desc'));
+    const unsubscribeShopAlerts = onSnapshot(qShopAlerts, (snapshot) => {
+      const data = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...docSnap.data(),
+      }));
+      setShopAlerts(data);
+    }, (error) => {
+      console.warn('Unable to read shopAlerts:', error);
+    });
+
     return () => {
       unsubscribePhones();
       unsubscribePrivate();
+      unsubscribeShopAlerts();
     };
   }, [currentUser, isAdminUser]);
 
@@ -121,6 +137,22 @@ const AdminPage: React.FC = () => {
     } catch (err) {
       console.error("Update error:", err);
       toast.error('Update failed.');
+    }
+  };
+
+  const handleMarkShopAlertHandled = async (alertId: string) => {
+    setMarkingAlertId(alertId);
+    try {
+      await updateDoc(doc(db, 'shopAlerts', alertId), {
+        status: 'handled',
+        handledAt: serverTimestamp(),
+      });
+      toast.success('Shop alert marked as handled ✅');
+    } catch (err) {
+      console.error('Mark shop alert handled error:', err);
+      toast.error('Failed to update shop alert.');
+    } finally {
+      setMarkingAlertId(null);
     }
   };
 
@@ -223,6 +255,8 @@ const AdminPage: React.FC = () => {
     }
   };
 
+  const pendingShopAlertsCount = shopAlerts.filter((a) => a.status === 'pending').length;
+
   const stats = {
     total: entries.length,
     pending: entries.filter(e => e.status === 'pending').length,
@@ -303,6 +337,177 @@ const AdminPage: React.FC = () => {
           <StatCard title="Verified" value={stats.verified} icon={<CheckCircle2 />} color="text-pak-teal" bg="bg-pak-teal/10" delay={0.2} />
           <StatCard title="Flagged" value={stats.flagged} icon={<AlertTriangle />} color="text-pak-red" bg="bg-pak-red/10" delay={0.3} />
         </div>
+
+        {/* SHOP ALERTS SECTION (Admin Only) */}
+        <section className="glass rounded-[2.5rem] border border-amber-400/25 p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+            <div className="flex items-center gap-3">
+              <div className="rounded-2xl border border-amber-400/30 bg-amber-500/15 p-3 text-amber-300">
+                <Store size={24} />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  Shop Alerts
+                </h2>
+                <p className="text-xs font-bold uppercase tracking-widest text-white/45">
+                  Newest first &bull; {shopAlerts.length} total
+                </p>
+              </div>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/15 px-5 py-2.5 text-xs font-black uppercase tracking-widest text-amber-300">
+              <Clock size={14} /> Pending: {pendingShopAlertsCount}
+            </div>
+          </div>
+
+          {shopAlerts.length === 0 ? (
+            <div className="py-10 text-center text-sm font-medium text-white/40">
+              No shop alerts received yet.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {shopAlerts.map((alert) => {
+                const reportPub = publicEntries.find((e) => e.id === alert.reportId);
+                const reportPriv = privateMap[alert.reportId];
+                const isPending = alert.status === 'pending';
+                const shopPhoneClean = String(alert.phone || '').replace(/[^\d+]/g, '');
+                const ownerPhoneClean = String(reportPriv?.contactNumber || '').replace(/[^\d+]/g, '');
+                const shopWa = formatWhatsAppNumber(String(alert.phone || ''));
+                const ownerWa = formatWhatsAppNumber(String(reportPriv?.whatsappNumber || ''));
+
+                return (
+                  <div
+                    key={alert.id}
+                    className={`rounded-3xl border p-5 sm:p-6 space-y-5 transition-all ${
+                      isPending
+                        ? 'border-amber-400/40 bg-amber-500/[0.06]'
+                        : 'border-white/10 bg-white/[0.03]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest border ${
+                              isPending
+                                ? 'bg-amber-400 text-slate-950 border-amber-400'
+                                : 'bg-pak-teal/20 text-pak-teal border-pak-teal/30'
+                            }`}
+                          >
+                            {isPending ? 'PENDING' : 'HANDLED'}
+                          </span>
+                          <span className="font-mono text-xs font-black text-pak-teal">
+                            IMEI: {alert.imei}
+                          </span>
+                          <span className="font-mono text-[11px] text-white/45">
+                            Report: #{String(alert.reportId || '').slice(0, 8).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-semibold text-white/45">
+                          Submitted: {formatDate(alert.createdAt)}
+                          {alert.handledAt ? ` • Handled: ${formatDate(alert.handledAt)}` : ''}
+                        </div>
+                      </div>
+
+                      {isPending ? (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkShopAlertHandled(alert.id)}
+                          disabled={markingAlertId === alert.id}
+                          className="inline-flex items-center gap-2 rounded-xl bg-pak-teal px-5 py-2.5 text-xs font-black uppercase tracking-widest text-navy-900 transition-all hover:brightness-110 disabled:opacity-60"
+                        >
+                          {markingAlertId === alert.id ? (
+                            <Loader2 className="animate-spin" size={14} />
+                          ) : (
+                            <CheckCircle2 size={14} />
+                          )}
+                          Mark handled
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-pak-teal/30 bg-pak-teal/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-pak-teal">
+                          <CheckCircle2 size={14} /> Handled
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Shop Details */}
+                      <div className="space-y-3 rounded-2xl border border-white/10 bg-black/30 p-4">
+                        <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-amber-300">
+                          <Store size={14} /> Shop Details
+                        </h3>
+                        <InfoRow label="Shop Name" value={alert.shopName} bold />
+                        <InfoRow label="Contact Person" value={alert.contactPerson} icon={<User size={13} />} />
+                        <InfoRow
+                          label="Phone"
+                          value={alert.phone}
+                          icon={<Phone size={13} />}
+                          link={shopPhoneClean ? `tel:${shopPhoneClean}` : undefined}
+                        />
+                        {shopWa && /^\d{10,15}$/.test(shopWa) && (
+                          <InfoRow
+                            label="Shop WhatsApp"
+                            value={alert.phone}
+                            icon={<MessageCircle size={13} className="text-[#25D366]" />}
+                            link={`https://wa.me/${shopWa}`}
+                            linkText="Open Chat"
+                          />
+                        )}
+                        <InfoRow label="Shop Address" value={alert.shopAddress} icon={<MapPin size={13} />} />
+                        <InfoRow label="Google Email" value={alert.reporterEmail} />
+                        {alert.note && (
+                          <div className="pt-2 border-t border-white/10">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-white/30 block mb-1">
+                              Short Note
+                            </span>
+                            <p className="text-xs text-white/80 leading-relaxed">{alert.note}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Owner Private Contact Details (Admin only) */}
+                      <div className="space-y-3 rounded-2xl border border-pak-teal/20 bg-pak-teal/[0.04] p-4">
+                        <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-pak-teal">
+                          <User size={14} /> Owner Private Contact
+                        </h3>
+                        {reportPub ? (
+                          <InfoRow
+                            label="Device"
+                            value={`${reportPub.brand || ''} ${reportPub.model || ''}`.trim() || 'Unknown'}
+                            icon={<Smartphone size={13} />}
+                          />
+                        ) : null}
+                        {reportPriv ? (
+                          <>
+                            <InfoRow label="Owner Name" value={reportPriv.ownerName} bold />
+                            <InfoRow
+                              label="Contact No."
+                              value={reportPriv.contactNumber}
+                              icon={<Phone size={13} />}
+                              link={ownerPhoneClean ? `tel:${ownerPhoneClean}` : undefined}
+                            />
+                            <InfoRow
+                              label="WhatsApp No."
+                              value={reportPriv.whatsappNumber}
+                              icon={<MessageCircle size={13} className="text-[#25D366]" />}
+                              link={ownerWa && /^\d{10,15}$/.test(ownerWa) ? `https://wa.me/${ownerWa}` : undefined}
+                              linkText="Open Chat"
+                            />
+                            <InfoRow label="Owner Email" value={reportPriv.userEmail} />
+                            <InfoRow label="City" value={reportPub?.city || reportPriv.address?.city} icon={<MapPin size={13} />} />
+                          </>
+                        ) : (
+                          <p className="text-xs text-white/50 italic">
+                            Owner private details not found for report {alert.reportId}.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* TABS CONTROLS */}
         <div className="flex gap-3 overflow-x-auto pb-4 sticky top-24 z-20 scrollbar-hide py-2 backdrop-blur-md bg-black/50 mx-[-1rem] px-4">

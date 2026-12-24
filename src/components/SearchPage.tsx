@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { Search as SearchIcon, AlertTriangle, CheckCircle2, ShieldAlert, Smartphone, ArrowLeft, Loader2, MapPin, Lock, UserPlus, Eye } from 'lucide-react';
+import { Search as SearchIcon, AlertTriangle, CheckCircle2, ShieldAlert, Smartphone, ArrowLeft, Loader2, MapPin, Lock, UserPlus, Eye, Store } from 'lucide-react';
 import { motion } from 'motion/react';
 import toast from 'react-hot-toast';
 import { db } from '../firebase';
@@ -12,6 +12,7 @@ import { AnimatePresence } from 'motion/react';
 import { formatWhatsAppNumber } from '../constants';
 import { isSafeHttpsUrl, isVerifiedAdmin, maskImeiValue } from '../lib/security';
 import RecoveryModal from './RecoveryModal';
+import ShopAlertModal from './ShopAlertModal';
 
 const formatDate = (dateValue: any) => {
   if (!dateValue) return 'N/A';
@@ -87,7 +88,7 @@ const shareOnWhatsApp = (entry: any) => {
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
-const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ result, onLogin }) => {
+const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void; onShopAlert: () => void }> = ({ result, onLogin, onShopAlert }) => {
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -172,6 +173,13 @@ const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void }> = ({ 
 
         <div className="mt-6 flex flex-col gap-3">
           <button
+            onClick={onShopAlert}
+            className="w-full flex items-center justify-center gap-2 bg-amber-400 text-slate-950 py-5 rounded-2xl font-black uppercase tracking-widest text-sm hover:bg-amber-300 transition-all shadow-xl"
+          >
+            <Store size={18} /> Ye phone meri dukaan par hai
+          </button>
+
+          <button
             onClick={() => shareOnWhatsApp(result)}
             className="w-full flex items-center justify-center gap-3 bg-[#25D366]/20 text-[#25D366] py-5 rounded-2xl font-black uppercase tracking-widest text-sm border border-[#25D366]/30 hover:bg-[#25D366]/30 transition-all shadow-xl"
           >
@@ -230,8 +238,18 @@ const Search: React.FC = () => {
   const [reportFakeId, setReportFakeId] = useState<string | null>(null);
   const [reportingFake, setReportingFake] = useState(false);
   const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
+  const [isShopAlertOpen, setIsShopAlertOpen] = useState(false);
   const isAdminUser = isVerifiedAdmin(currentUser);
   const canViewPrivate = Boolean(currentUser && result && (currentUser.uid === result.userId || isAdminUser));
+
+  const handleOpenShopAlert = () => {
+    if (!currentUser) {
+      toast('Pehle Google se login karein.');
+      signInWithGoogle();
+      return;
+    }
+    setIsShopAlertOpen(true);
+  };
 
   useEffect(() => {
     if (queryParam) {
@@ -603,6 +621,13 @@ const Search: React.FC = () => {
                   </button>
                 </div>
 
+                <button
+                  onClick={handleOpenShopAlert}
+                  className="mt-4 w-full flex items-center justify-center gap-2 bg-amber-400 text-slate-950 py-4 rounded-2xl font-black uppercase tracking-widest text-sm hover:bg-amber-300 transition-all shadow-lg"
+                >
+                  <Store size={18} /> Ye phone meri dukaan par hai
+                </button>
+
                 {currentUser && currentUser.uid !== result.userId && (
                   <button
                     onClick={() => setReportFakeId(result.id)}
@@ -643,7 +668,7 @@ const Search: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <RestrictedResultCard result={result} onLogin={signInWithGoogle} />
+              <RestrictedResultCard result={result} onLogin={signInWithGoogle} onShopAlert={handleOpenShopAlert} />
             )
           ) : (
             <div className="glass rounded-3xl border-2 border-pak-teal bg-pak-teal/10 p-10 shadow-2xl shadow-pak-teal/20 overflow-hidden relative">
@@ -686,11 +711,20 @@ const Search: React.FC = () => {
       </motion.div>
 
       {result && (
-        <RecoveryModal 
-          isOpen={isRecoveryModalOpen}
-          onClose={() => setIsRecoveryModalOpen(false)}
-          entry={result}
-        />
+        <>
+          <RecoveryModal 
+            isOpen={isRecoveryModalOpen}
+            onClose={() => setIsRecoveryModalOpen(false)}
+            entry={result}
+          />
+          <ShopAlertModal
+            isOpen={isShopAlertOpen}
+            onClose={() => setIsShopAlertOpen(false)}
+            reportId={result.id}
+            imei={String(result.imei || '').replace(/\D/g, '').slice(0, 15)}
+            onRequireLogin={signInWithGoogle}
+          />
+        </>
       )}
     </div>
   );

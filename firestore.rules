@@ -171,6 +171,32 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    // Shop alert (verified signed-in create; admin only read/update/delete)
+    function isValidShopAlert(data) {
+      return data.keys().hasAll([
+               'reportId', 'imei', 'reporterUid', 'reporterEmail',
+               'shopName', 'contactPerson', 'phone', 'shopAddress',
+               'note', 'status', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'reportId', 'imei', 'reporterUid', 'reporterEmail',
+               'shopName', 'contactPerson', 'phone', 'shopAddress',
+               'note', 'status', 'createdAt', 'handledAt'
+             ]) &&
+             isValidId(data.reportId) &&
+             data.imei is string && data.imei.matches('^[0-9]{15}$') &&
+             data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+             data.reporterEmail is string && data.reporterEmail.size() >= 3 && data.reporterEmail.size() <= 200 &&
+             data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 120 &&
+             data.contactPerson is string && data.contactPerson.size() >= 2 && data.contactPerson.size() <= 100 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+             data.shopAddress is string && data.shopAddress.size() >= 5 && data.shopAddress.size() <= 300 &&
+             data.note is string && data.note.size() <= 500 &&
+             data.status in ['pending', 'handled'] &&
+             data.createdAt is timestamp &&
+             (!('handledAt' in data) || data.handledAt is timestamp);
+    }
+
     // ---------- Collection Rules ----------
 
     // PUBLIC PHONE REGISTRY (SAFE FIELDS ONLY — NO PII)
@@ -343,6 +369,38 @@ service cloud.firestore {
 
     match /trash/{docId} {
       allow read, write: if isAdmin();
+    }
+
+    // SHOP ALERTS (verified signed-in create for existing report; admin-only read/update/delete)
+    match /shopAlerts/{alertId} {
+      allow get: if isValidId(alertId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isEmailVerified() &&
+                       isValidId(alertId) &&
+                       isValidShopAlert(incoming()) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       'email' in request.auth.token &&
+                       incoming().reporterEmail == request.auth.token.email &&
+                       incoming().status == 'pending' &&
+                       !('handledAt' in incoming()) &&
+                       incoming().createdAt == request.time &&
+                       exists(/databases/$(database)/documents/phones/$(incoming().reportId)) &&
+                       get(/databases/$(database)/documents/phones/$(incoming().reportId)).data.imei == incoming().imei;
+
+      allow update: if isAdmin() &&
+                       isValidId(alertId) &&
+                       isValidShopAlert(incoming()) &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().reporterEmail == existing().reporterEmail &&
+                       incoming().reportId == existing().reportId &&
+                       incoming().imei == existing().imei &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'handledAt']) &&
+                       (!('handledAt' in incoming()) || incoming().handledAt == request.time);
+
+      allow delete: if isAdmin() && isValidId(alertId);
     }
   }
 }

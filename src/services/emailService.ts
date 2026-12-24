@@ -140,3 +140,48 @@ export const sendErrorAlertEmail = async (data: ErrorAlertData) => {
   }
 };
 
+export interface ShopAlertEmailData {
+  reportId: string;
+  imei: string;
+  shopName: string;
+  contactPerson: string;
+  phone: string;
+  shopAddress: string;
+  note: string;
+  reporterEmail: string;
+}
+
+export const sendShopAlertEmail = async (data: ShopAlertEmailData): Promise<boolean> => {
+  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+  const templateId = import.meta.env.VITE_EMAILJS_SHOP_TEMPLATE_ID;
+  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
+  const adminEmail = 'sheikhnayab@gmail.com';
+
+  if (!serviceId || !templateId || !publicKey) {
+    console.warn('EmailJS shop alert template is not configured; skipping shop alert email dispatch.');
+    return false;
+  }
+
+  // Strictly shop details + IMEI + report ID only (NEVER owner details)
+  const templateParams = {
+    to_email: adminEmail,
+    report_id: data.reportId,
+    imei: data.imei,
+    shop_name: data.shopName,
+    contact_person: data.contactPerson,
+    shop_phone: data.phone,
+    shop_address: data.shopAddress,
+    note: data.note || 'None',
+    reporter_email: data.reporterEmail,
+    submitted_at: new Date().toISOString(),
+  };
+
+  try {
+    await emailjs.send(serviceId, templateId, templateParams, publicKey);
+    return true;
+  } catch (error) {
+    console.error('Failed to send shop alert email:', error);
+    return false;
+  }
+};
+
