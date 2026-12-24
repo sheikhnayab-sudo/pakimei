@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-const STORAGE_KEY = 'pakimei_welcome_seen';
 const EXCLUDED_PATHS = ['/privacy', '/terms', '/contact', '/admin'];
 
 const isExcludedPath = (pathname: string): boolean => {
@@ -14,35 +13,15 @@ const isExcludedPath = (pathname: string): boolean => {
   );
 };
 
-const hasSeenWelcome = (): boolean => {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-
-const markWelcomeSeen = (): void => {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, '1');
-  } catch {
-    // Ignore storage errors (private mode / blocked storage)
-  }
-};
-
 const WelcomePopup: React.FC = () => {
   const location = useLocation();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return hasSeenWelcome();
-  });
+  const [dismissed, setDismissed] = useState<boolean>(false);
 
   const isOpen = !dismissed && !isExcludedPath(location.pathname);
 
   const handleClose = () => {
-    markWelcomeSeen();
     setDismissed(true);
   };
 
@@ -54,7 +33,6 @@ const WelcomePopup: React.FC = () => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        markWelcomeSeen();
         setDismissed(true);
       }
     };
