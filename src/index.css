@@ -71,6 +71,10 @@ body {
   font-family: var(--font-display);
 }
 
+.font-urdu {
+  font-family: "Noto Nastaliq Urdu", serif;
+}
+
 .glass {
   background: var(--glass-bg);
   backdrop-filter: blur(20px);
