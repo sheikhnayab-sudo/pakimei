@@ -488,23 +488,23 @@ const FeedPage: React.FC = () => {
   };
 
   const shareOnWhatsApp = (entry: Report) => {
-    const alertType = entry.reportType === 'lost' ? 'Gumshuda' : 'Chori Shuda';
+    const alertType = entry.reportType === 'lost' ? 'GUMSHUDA' : 'CHORI SHUDA';
     const phoneName = [entry.brand, entry.model].filter(Boolean).join(' ').trim() || 'Unknown';
     const maskedImei = maskIMEI(entry.imei);
     const city = entry.city || 'N/A';
     const dateText = formatShareDate(entry.lossDateTime);
 
     const message =
-      `\u{1F6A8} *${alertType} Phone Alert* \u{1F6A8}\n` +
-      `*PakIMEI Community Registry*\n\n` +
-      `\u{1F4F1} *Phone:* ${phoneName}\n` +
-      `\u{1F522} *IMEI:* ${maskedImei}\n` +
-      `\u{1F4CD} *City:* ${city}\n` +
-      `\u{1F5D3}\u{FE0F} *Waqiye ki Tareekh:* ${dateText}\n\n` +
-      `\u{26A0}\u{FE0F} Ye phone khareedne ya repair karne se pehle IMEI zaroor check karein:\n` +
-      `\u{1F449} https://pakimei.vercel.app\n\n` +
+      `*${alertType} PHONE ALERT*\n` +
+      `_PakIMEI Community Registry_\n\n` +
+      `*Phone:* ${phoneName}\n` +
+      `*IMEI:* ${maskedImei}\n` +
+      `*City:* ${city}\n` +
+      `*Waqiye ki Tareekh:* ${dateText}\n\n` +
+      `Ye phone khareedne ya repair karne se pehle IMEI zaroor check karein:\n` +
+      `https://pakimei.vercel.app\n\n` +
       `Maloomat ho to police ya CPLC ko ittila dein.\n` +
-      `\u{1F91D} *Aage share karein, kisi ki madad ho sakti hai.*`;
+      `*Aage share karein, kisi ki madad ho sakti hai.*`;
 
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
