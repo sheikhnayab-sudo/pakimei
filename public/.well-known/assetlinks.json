@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.pakimei",
+    "sha256_cert_fingerprints": ["B3:EE:BE:DA:9F:1A:81:DF:D3:86:89:26:B3:C0:9B:BE:79:F4:1F:21:0B:02:F3:C9:62:6C:6A:8D:DD:32:F7:77"]
+  }
+}]
