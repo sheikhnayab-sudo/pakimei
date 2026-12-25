@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { Search, ShieldCheck, AlertCircle, Phone, Smartphone, History, ChevronRight, CheckCircle2, ListFilter } from 'lucide-react';
+import { Search, ShieldCheck, AlertCircle, Phone, Smartphone, History, ChevronRight, CheckCircle2, ListFilter, Download } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { collection, getCountFromServer } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import { APK_DOWNLOAD_URL, shouldShowApkDownload } from '../lib/apkDownload';
 
 const Home: React.FC = () => {
   const { t } = useLanguage();
@@ -13,6 +14,11 @@ const Home: React.FC = () => {
   const navigate = useNavigate();
   const [recoveryCount, setRecoveryCount] = useState(0);
   const [totalRegistered, setTotalRegistered] = useState(0);
+  const [showApkDownload, setShowApkDownload] = useState<boolean>(() => shouldShowApkDownload());
+
+  useEffect(() => {
+    setShowApkDownload(shouldShowApkDownload());
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -119,6 +125,23 @@ const Home: React.FC = () => {
                 <span className="opacity-20">|</span>
                 <span>Community Reported</span>
               </div>
+
+              {showApkDownload && (
+                <div className="mt-6 flex flex-col items-center gap-2">
+                  <a
+                    href={APK_DOWNLOAD_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2.5 rounded-2xl bg-pak-teal px-7 py-3.5 text-sm font-black uppercase tracking-wider text-white shadow-lg shadow-pak-teal/20 transition-all hover:brightness-110 active:scale-95"
+                  >
+                    <Download size={18} />
+                    Android App Download Karein
+                  </a>
+                  <p className="text-xs font-medium text-pak-muted">
+                    install karte waqt &quot;Unknown apps&quot; ki ijazat deni hogi.
+                  </p>
+                </div>
+              )}
 
               {/* LIVE STATS */}
               <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
