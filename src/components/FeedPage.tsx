@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, memo, useCallback } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { 
   Smartphone, MapPin, Calendar, Clock, Lock, 
   MessageCircle, Phone, Loader2, AlertTriangle, ChevronDown,
-  Trash2, X, Eye
+  Trash2, X, Eye, ShieldAlert, CheckCircle2, Pencil, Share2, Flag
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
@@ -47,28 +48,26 @@ interface Report {
   selfieImageUrl?: string;
 }
 
-const SkeletonCard = () => (
-  <div className="relative flex flex-col overflow-hidden rounded-2xl border border-white/5 bg-slate-950/45 backdrop-blur-xl p-4.5 animate-pulse">
-    <div className="flex justify-between items-center mb-4">
-      <div className="h-3 w-20 bg-white/10 rounded-full" />
-      <div className="h-3 w-24 bg-white/5 rounded-full" />
+const SkeletonCard: React.FC<{ isDark: boolean }> = ({ isDark }) => (
+  <div
+    className={`flex flex-col overflow-hidden rounded-2xl border p-6 animate-pulse ${
+      isDark
+        ? 'border-[#3f3f63] bg-[#141428] shadow-xl shadow-black/40'
+        : 'border-[#cbd5e1] bg-[#ffffff] shadow-lg shadow-slate-900/10'
+    }`}
+  >
+    <div className="flex justify-between items-center mb-5">
+      <div className={`h-7 w-24 rounded-lg ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
+      <div className={`h-5 w-20 rounded-md ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
     </div>
-    <div className="h-6 w-48 bg-white/10 rounded-lg mb-3" />
-    <div className="h-4 w-32 bg-white/5 rounded-md mb-6" />
-    <div className="space-y-3.5 border-t border-white/5 pt-4">
-      <div className="flex justify-between">
-        <div className="h-3.5 w-20 bg-white/5 rounded" />
-        <div className="h-3.5 w-24 bg-white/10 rounded" />
-      </div>
-      <div className="flex justify-between">
-        <div className="h-3.5 w-20 bg-white/5 rounded" />
-        <div className="h-3.5 w-24 bg-white/10 rounded" />
-      </div>
-      <div className="flex justify-between">
-        <div className="h-3.5 w-20 bg-white/5 rounded" />
-        <div className="h-3.5 w-24 bg-white/10 rounded" />
-      </div>
+    <div className={`h-7 w-48 rounded-lg mb-4 ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
+    <div className={`h-11 w-full rounded-xl mb-5 ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
+    <div className={`space-y-3 border-t pt-4 ${isDark ? 'border-[#2e2e52]' : 'border-[#e2e8f0]'}`}>
+      <div className={`h-5 w-3/4 rounded ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
+      <div className={`h-5 w-2/3 rounded ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
+      <div className={`h-5 w-1/2 rounded ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
     </div>
+    <div className={`mt-6 h-12 w-full rounded-xl ${isDark ? 'bg-[#2a2a4a]' : 'bg-[#e2e8f0]'}`} />
   </div>
 );
 
@@ -86,268 +85,341 @@ const PhoneCard = memo(({
   maskIMEI,
   maskText,
   formatDate,
-  getTimeAgo
-}: any) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ delay: (idx % 20) * 0.05 }}
-    className="relative flex flex-col overflow-hidden rounded-2xl border border-white/5 bg-slate-950/45 backdrop-blur-xl shadow-xl transition-all duration-300 hover:border-white/10 hover:shadow-cyan-950/15 hover:shadow-xl group"
-  >
-    {/* Header/Badge Area with clean colored overlay */}
-    <div className={`p-4 px-5 flex flex-wrap gap-2 justify-between items-center border-b border-white/5 ${
-      report.reportType === 'stolen' ? 'bg-gradient-to-r from-red-500/10 to-transparent' : 'bg-gradient-to-r from-teal-500/10 to-transparent'
-    }`}>
-      <div className="flex items-center gap-2">
-        <div className={`h-2 w-2 rounded-full animate-pulse ${
-          report.reportType === 'stolen' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]' : 'bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.7)]'
-        }`} />
-        <span className={`text-[11px] font-black uppercase tracking-widest ${
-          report.reportType === 'stolen' ? 'text-red-400' : 'text-teal-400'
-        }`}>
-          {report.reportType === 'stolen' ? '🚨 STOLEN' : '⚠️ LOST'}
-        </span>
-        {report.updatedAt && (
-          <span className="text-teal-400 bg-teal-400/10 border border-teal-400/20 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded ml-1 animate-pulse leading-none">
-            ✏️ Updated
-          </span>
-        )}
-      </div>
-      <div className="flex items-center gap-3 text-white/40 text-[11px] font-bold uppercase tracking-widest">
-        <span className="flex items-center gap-1"><MapPin size={11} className="text-white/30" /> {report.city}</span>
-        <span className="flex items-center gap-1"><Clock size={11} className="text-white/30" /> {getTimeAgo(report.createdAt)}</span>
-      </div>
-    </div>
+  getTimeAgo,
+  isDark
+}: any) => {
+  const isStolen = report.reportType === 'stolen';
+  const cardSurface = isDark
+    ? 'bg-[#141428] border-[#3f3f63] text-[#f8fafc] shadow-xl shadow-black/40'
+    : 'bg-[#ffffff] border-[#cbd5e1] text-[#0f172a] shadow-lg shadow-slate-900/10';
+  const dividerClass = isDark ? 'border-[#2e2e52]' : 'border-[#e2e8f0]';
+  const insetBoxClass = isDark
+    ? 'bg-[#1e1e3a] border-[#3f3f63]'
+    : 'bg-[#f1f5f9] border-[#cbd5e1]';
+  const primaryText = isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]';
+  const secondaryText = isDark ? 'text-[#cbd5e1]' : 'text-[#334155]';
+  const accentTealText = isDark ? 'text-[#5eead4]' : 'text-[#0f766e]';
 
-    {/* Content Area */}
-    <div className="p-5 flex-1 flex flex-col">
-      {/* Profile Section — only shown when private data is available (owner or admin) */}
-      {isSafeHttpsUrl(report.selfieImageUrl) && (
-        <div className="flex items-center gap-3 mb-4 p-2.5 bg-white/[0.01] border border-white/5 rounded-xl">
-          <div 
-            className="relative cursor-pointer group/selfie flex-shrink-0"
-            onClick={() => window.open(report.selfieImageUrl, '_blank', 'noopener,noreferrer')}
-            title="View full-size selfie"
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: (idx % 20) * 0.05 }}
+      className={`flex flex-col overflow-hidden rounded-2xl border transition-shadow duration-200 hover:shadow-2xl ${cardSurface}`}
+    >
+      {/* 1. STATUS BADGE */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4 ${dividerClass} ${
+          isStolen
+            ? isDark ? 'bg-[#2a1220]' : 'bg-[#fef2f2]'
+            : isDark ? 'bg-[#10292d]' : 'bg-[#f0fdfa]'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-extrabold uppercase tracking-wide text-[#ffffff] ${
+              isStolen ? 'bg-[#dc2626]' : 'bg-[#0f766e]'
+            }`}
           >
-            <img
-              src={report.selfieImageUrl + '?w=150&q=auto&f=auto'}
-              loading="lazy"
-              alt="Owner"
-              style={{
-                width: 54,
-                height: 54,
-                borderRadius: '50%',
-                objectFit: 'cover',
-                border: '2px solid rgba(46,196,182,0.6)',
-                boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
-              }}
-            />
-            <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover/selfie:opacity-100 transition-opacity duration-200">
-              <Eye size={15} className="text-white" />
-            </div>
-            <div className="absolute -bottom-1 -right-1 bg-teal-500 text-slate-950 p-0.5 rounded-full shadow-lg border border-slate-950 flex items-center justify-center w-4 h-4">
-              <Eye size={10} className="stroke-[3]" />
-            </div>
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-[9px] font-black uppercase tracking-widest text-teal-400 bg-teal-400/5 border border-teal-400/10 px-1.5 py-0.5 rounded inline-block leading-none mb-1">
-              👤 OWNER ENTRY
-            </div>
-            <div className="font-display font-black text-white text-base truncate leading-snug">
-              {report.ownerName || 'Private'}
-            </div>
-            <div className="text-[11px] text-white/50 flex items-center gap-1 mt-0.5 font-medium">
-              📍 {report.city}
-            </div>
-          </div>
+            {isStolen ? <ShieldAlert size={15} /> : <AlertTriangle size={15} />}
+            {isStolen ? 'STOLEN' : 'LOST'}
+          </span>
+          {report.updatedAt && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#1d4ed8] px-2.5 py-1 text-sm font-bold text-[#ffffff]">
+              <Pencil size={13} />
+              Updated
+            </span>
+          )}
         </div>
-      )}
+        <span className={`inline-flex items-center gap-1.5 text-[15px] font-medium ${secondaryText}`}>
+          <Clock size={15} className="shrink-0" />
+          {getTimeAgo(report.createdAt)}
+        </span>
+      </div>
 
-      {/* Brand & Model styling */}
-      <div className="mb-3.5">
-        <h3 className="text-xl font-black text-white tracking-tight uppercase leading-none mb-2 font-display group-hover:text-teal-400 transition-colors duration-200">
-          {report.brand} {report.model}
-        </h3>
-        
-        {/* Secured IMEI indicators */}
-        <div className="flex flex-col gap-1.5">
-          <div className="inline-flex items-center gap-1.5 bg-white/[0.01] border border-dashed border-white/10 rounded-lg px-2.5 py-1 font-mono text-xs text-white/70 self-start">
-            <Lock size={11} className="text-amber-500" />
-            <span className="tracking-wide text-xs">
-              IMEI 1: <span className="font-bold text-teal-300">{currentUser ? report.imei : maskIMEI(report.imei)}</span>
+      {/* CARD BODY */}
+      <div className="flex flex-1 flex-col gap-5 p-5 sm:p-6">
+        {/* 2. MODEL */}
+        <div>
+          <h3 className={`font-display text-2xl font-extrabold uppercase tracking-tight leading-tight ${primaryText}`}>
+            {report.brand} {report.model}
+          </h3>
+        </div>
+
+        {/* 3. IMEI */}
+        <div className="flex flex-col gap-2.5">
+          <div className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 font-mono text-[15px] ${insetBoxClass}`}>
+            <Lock size={16} className={`shrink-0 ${isDark ? 'text-[#fbbf24]' : 'text-[#b45309]'}`} />
+            <span className={secondaryText}>
+              IMEI 1:{' '}
+              <strong className={`font-bold tracking-wide ${primaryText}`}>
+                {currentUser ? report.imei : maskIMEI(report.imei)}
+              </strong>
             </span>
           </div>
           {report.imei2 && report.imei2.trim() !== '' && (
-            <div className="inline-flex items-center gap-1.5 bg-white/[0.01] border border-dashed border-white/10 rounded-lg px-2.5 py-1 font-mono text-xs text-white/70 self-start">
-              <Lock size={11} className="text-amber-500" />
-              <span className="tracking-wide text-xs">
-                IMEI 2: <span className="font-bold text-teal-300">{currentUser ? report.imei2 : maskIMEI(report.imei2)}</span>
+            <div className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 font-mono text-[15px] ${insetBoxClass}`}>
+              <Lock size={16} className={`shrink-0 ${isDark ? 'text-[#fbbf24]' : 'text-[#b45309]'}`} />
+              <span className={secondaryText}>
+                IMEI 2:{' '}
+                <strong className={`font-bold tracking-wide ${primaryText}`}>
+                  {currentUser ? report.imei2 : maskIMEI(report.imei2)}
+                </strong>
               </span>
             </div>
           )}
         </div>
-      </div>
 
-      {/* Information Row List */}
-      <div className="mt-1 space-y-2 border-t border-white/5 pt-3.5 text-xs">
-        <div className="flex items-center justify-between pb-2 border-b border-white/[0.02]">
-          <span className="text-white/40 font-medium tracking-wider uppercase text-[10px]">📅 Loss Date</span>
-          <span className="text-white font-bold font-mono bg-white/[0.01] px-2 py-0.5 rounded border border-white/5">{formatDate(report.lossDateTime)}</span>
-        </div>
-        <div className="flex items-center justify-between pb-2 border-b border-white/[0.02]">
-          <span className="text-white/40 font-medium tracking-wider uppercase text-[10px]">📍 Last Location</span>
-          <span className="text-white font-bold truncate max-w-[150px] text-right" title={report.lossLocation}>{report.lossLocation}</span>
-        </div>
-        <div className="flex items-center justify-between pb-2">
-          <span className="text-white/40 font-medium tracking-wider uppercase text-[10px]">👤 Reported From</span>
-          <span className="text-white font-bold text-right truncate max-w-[150px]">
-            {report.ownerName ? `${report.ownerName} (${report.city})` : report.city}
-          </span>
+        {/* 4. DATE AND LOCATION */}
+        <div className={`space-y-3 border-t pt-4 text-[15px] leading-snug ${dividerClass}`}>
+          <div className="flex items-start justify-between gap-3">
+            <span className={`inline-flex shrink-0 items-center gap-1.5 font-semibold ${secondaryText}`}>
+              <Calendar size={16} className="shrink-0" />
+              Loss Date
+            </span>
+            <span className={`font-mono font-bold text-right ${primaryText}`}>
+              {formatDate(report.lossDateTime)}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-3">
+            <span className={`inline-flex shrink-0 items-center gap-1.5 font-semibold ${secondaryText}`}>
+              <MapPin size={16} className="shrink-0" />
+              City
+            </span>
+            <span className={`font-bold text-right ${primaryText}`}>
+              {report.city}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-3">
+            <span className={`inline-flex shrink-0 items-center gap-1.5 font-semibold ${secondaryText}`}>
+              <MapPin size={16} className="shrink-0" />
+              Last Location
+            </span>
+            <span className={`font-bold text-right break-words max-w-[60%] ${primaryText}`} title={report.lossLocation}>
+              {report.lossLocation}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-3">
+            <span className={`font-semibold shrink-0 ${secondaryText}`}>
+              Reported From
+            </span>
+            <span className={`font-bold text-right break-words max-w-[60%] ${primaryText}`}>
+              {report.ownerName ? `${report.ownerName} (${report.city})` : report.city}
+            </span>
+          </div>
         </div>
 
-        {/* Proof Document Segment */}
-        {report.proofType && (
-          <div className="mt-3 bg-white/[0.01] border border-white/5 rounded-xl p-3">
-            <span className="text-[10px] font-black uppercase tracking-widest text-white/40 block mb-2">📎 EVIDENCE:</span>
-            <div className="flex flex-col gap-2">
-              <div>
-                <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
-                  report.proofType === 'police_report' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
-                  report.proofType === 'box_image' ? 'bg-teal-500/10 text-teal-400 border-teal-500/20' :
-                  'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                }`}>
-                  {report.proofType === 'police_report' && "🚨 Police FIR"}
-                  {report.proofType === 'box_image' && "📦 Mobile Box"}
-                  {report.proofType === 'purchase_slip' && "🧾 Purchase Slip"}
-                </span>
-              </div>
-              
-              {isSafeHttpsUrl(report.proofImageUrl) ? (
-                <div className="flex items-center gap-2.5 bg-white/[0.01] p-2 rounded-lg border border-white/5">
-                  <img 
-                    src={report.proofImageUrl + '?w=150&q=auto&f=auto'} 
-                    alt="Proof Preview"
+        {/* 5. EVIDENCE (Owner Selfie + Proof Document — exact same visibility rules) */}
+        {(isSafeHttpsUrl(report.selfieImageUrl) || report.proofType) && (
+          <div className={`space-y-3 rounded-xl border p-4 ${insetBoxClass}`}>
+            <div className={`text-[15px] font-bold uppercase tracking-wide ${primaryText}`}>
+              Evidence
+            </div>
+
+            {isSafeHttpsUrl(report.selfieImageUrl) && (
+              <div className={`flex items-center gap-3.5 border-b pb-3 ${dividerClass}`}>
+                <button
+                  type="button"
+                  className="relative shrink-0 cursor-pointer rounded-full focus:outline-none focus:ring-2 focus:ring-[#0f766e]"
+                  onClick={() => window.open(report.selfieImageUrl, '_blank', 'noopener,noreferrer')}
+                  title="View full-size selfie"
+                >
+                  <img
+                    src={report.selfieImageUrl + '?w=150&q=auto&f=auto'}
                     loading="lazy"
-                    className="w-10 h-10 object-cover rounded border border-white/10 shadow hover:scale-105 transition-transform duration-200 cursor-pointer"
-                    onClick={() => window.open(report.proofImageUrl, '_blank', 'noopener,noreferrer')}
+                    alt="Owner"
+                    className={`h-14 w-14 rounded-full object-cover border-2 ${
+                      isDark ? 'border-[#5eead4]' : 'border-[#0f766e]'
+                    }`}
                   />
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-white/30 block">DOC REF</span>
-                    <a 
-                      href={report.proofImageUrl} 
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-teal-400 hover:text-white hover:underline text-xs font-bold flex items-center gap-0.5 mt-0.5"
-                    >
-                      📥 View Document
-                    </a>
+                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0f766e] text-[#ffffff]">
+                    <Eye size={11} />
+                  </span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-bold ${
+                    isDark ? 'bg-[#10292d] text-[#5eead4]' : 'bg-[#ccfbf1] text-[#115e59]'
+                  }`}>
+                    Owner Entry
+                  </span>
+                  <div className={`mt-1 truncate text-[15px] font-bold ${primaryText}`}>
+                    {report.ownerName || 'Private'}
+                  </div>
+                  <div className={`text-[15px] ${secondaryText}`}>
+                    {report.city}
                   </div>
                 </div>
-              ) : (
-                <div className="text-white/40 text-[10px] font-semibold italic">
-                  🔒 Proof image sirf owner aur admin ke liye
+              </div>
+            )}
+
+            {report.proofType && (
+              <div className="space-y-3">
+                <div>
+                  <span
+                    className={`inline-flex items-center rounded-lg px-3 py-1 text-sm font-bold text-[#ffffff] ${
+                      report.proofType === 'police_report'
+                        ? 'bg-[#dc2626]'
+                        : report.proofType === 'box_image'
+                          ? 'bg-[#0f766e]'
+                          : 'bg-[#b45309]'
+                    }`}
+                  >
+                    {report.proofType === 'police_report' && 'Police FIR'}
+                    {report.proofType === 'box_image' && 'Mobile Box'}
+                    {report.proofType === 'purchase_slip' && 'Purchase Slip'}
+                  </span>
                 </div>
-              )}
-            </div>
+
+                {isSafeHttpsUrl(report.proofImageUrl) ? (
+                  <div className={`flex items-center gap-3 rounded-xl border p-2.5 ${
+                    isDark ? 'border-[#3f3f63] bg-[#141428]' : 'border-[#cbd5e1] bg-[#ffffff]'
+                  }`}>
+                    <img
+                      src={report.proofImageUrl + '?w=150&q=auto&f=auto'}
+                      alt="Proof Preview"
+                      loading="lazy"
+                      className={`h-12 w-12 shrink-0 cursor-pointer rounded-lg border object-cover ${dividerClass}`}
+                      onClick={() => window.open(report.proofImageUrl, '_blank', 'noopener,noreferrer')}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <a
+                        href={report.proofImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1.5 text-[15px] font-bold underline underline-offset-2 ${accentTealText}`}
+                      >
+                        <Eye size={16} />
+                        View Document
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={`flex items-center gap-2 text-[15px] font-medium ${secondaryText}`}>
+                    <Lock size={15} className="shrink-0" />
+                    Proof image sirf owner aur admin ke liye
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
-      </div>
 
-      {/* Share button nicely integrated at the bottom of the card content */}
-      <button
-        onClick={() => onShare(report)}
-        className="mt-4 flex items-center justify-center gap-1.5 bg-[#25D366]/10 border border-[#25D366]/35 text-[#25D366] hover:bg-[#25D366]/20 py-2.5 rounded-xl w-full text-xs font-black uppercase tracking-widest transition-all duration-200"
-      >
-        💬 WhatsApp Pe Share
-      </button>
-    </div>
-
-    {/* Actions footer for logged in users */}
-    <div className="p-3 border-t border-white/5 bg-white/[0.01]">
-      {currentUser ? (
-        report.whatsappNumber || report.contactNumber ? (
-          <div className="grid grid-cols-2 gap-2">
-            <a 
-              href={`https://wa.me/${formatWhatsAppNumber(report.whatsappNumber)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 bg-[#25D366]/10 text-[#25D366] py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border border-[#25D366]/20 hover:bg-[#25D366]/20 transition-all"
-            >
-              <MessageCircle size={13} /> WhatsApp
-            </a>
-            <a 
-              href={`tel:${report.contactNumber}`}
-              className="flex items-center justify-center gap-1.5 bg-teal-500/10 text-teal-400 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border border-teal-500/20 hover:bg-teal-500/20 transition-all"
-            >
-              <Phone size={13} /> Contact
-            </a>
-          </div>
-        ) : (
-          <div className="text-center text-[10px] font-bold uppercase tracking-widest text-white/40 py-2">
-            🔒 Owner contact sirf owner aur admin ke liye
-          </div>
-        )
-      ) : (
-        <div className="absolute inset-0 bg-black/75 backdrop-blur-[3px] flex items-center justify-center p-4 text-center z-10 transition-all opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto duration-300">
-          <div className="p-5 rounded-2xl bg-slate-900 border border-white/10 shadow-xl pointer-events-auto max-w-[240px]">
-            <Lock className="mx-auto text-amber-500 mb-2" size={20} />
-            <p className="text-white text-xs font-extrabold uppercase tracking-wide mb-3 leading-relaxed">{t('feed_login_prompt')}</p>
-            <button 
-              onClick={signInWithGoogle}
-              className="w-full bg-white hover:bg-teal-400 text-slate-950 px-4 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-md"
-            >
-              Unlock with Google
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-
-    {/* Owner Options (Edit/Delete) / Flag option */}
-    {currentUser && (
-      <div className="p-3 border-t border-white/5 bg-slate-950/20">
-        {currentUser.uid === report.userId ? (
-          <div className="flex flex-col gap-2">
-            {report.status !== 'recovered' && (
-              <button
-                onClick={() => onEdit(report)}
-                className="flex items-center justify-center gap-1.5 bg-teal-500/10 border border-teal-500/30 text-teal-400 hover:bg-teal-500/20 hover:border-teal-400 text-xs font-black uppercase tracking-widest py-2 rounded-xl transition-all duration-200 w-full"
-              >
-                ✏️ Entry Edit Karein
-              </button>
-            )}
-            <button
-              onClick={() => onDelete(report.id)}
-              className="flex items-center justify-center gap-1.5 bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 hover:border-red-400 text-xs font-black uppercase tracking-widest py-2 rounded-xl transition-all duration-200 w-full"
-            >
-              🗑️ Apni Entry Delete Karein
-            </button>
-            
-            {report.status !== 'recovered' && (
-              <button
-                onClick={() => onRecovery(report)}
-                className="flex items-center justify-center gap-1.5 bg-teal-400/10 border border-teal-400/40 text-teal-300 hover:bg-teal-400/25 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-200 w-full"
-              >
-                ✅ Mujhe Mera Phone Mil Gaya!
-              </button>
-            )}
-          </div>
-        ) : (
+        {/* 6. BUTTONS */}
+        <div className={`mt-auto flex flex-col gap-2.5 border-t pt-5 ${dividerClass}`}>
           <button
-            onClick={() => onReportFake(report.id)}
-            className="flex items-center justify-center gap-1.5 bg-amber-500/5 border border-amber-500/20 text-amber-500 hover:bg-amber-500/15 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-200 w-full"
+            type="button"
+            onClick={() => onShare(report)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#15803d] px-4 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#166534]"
           >
-            🚩 Report Fake Entry
+            <Share2 size={17} />
+            WhatsApp Pe Share
           </button>
-        )}
+
+          {currentUser ? (
+            report.whatsappNumber || report.contactNumber ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <a
+                  href={`https://wa.me/${formatWhatsAppNumber(report.whatsappNumber)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#15803d] px-3 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#166534]"
+                >
+                  <MessageCircle size={17} />
+                  WhatsApp
+                </a>
+                <a
+                  href={`tel:${report.contactNumber}`}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-3 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#115e59]"
+                >
+                  <Phone size={17} />
+                  Contact
+                </a>
+              </div>
+            ) : (
+              <div className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-[15px] font-medium ${insetBoxClass} ${secondaryText}`}>
+                <Lock size={15} className="shrink-0" />
+                Owner contact sirf owner aur admin ke liye
+              </div>
+            )
+          ) : (
+            <div className={`space-y-2.5 rounded-xl border p-3.5 text-center ${insetBoxClass}`}>
+              <p className={`text-[15px] font-semibold leading-snug ${primaryText}`}>
+                {t('feed_login_prompt')}
+              </p>
+              <button
+                type="button"
+                onClick={signInWithGoogle}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-4 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#115e59]"
+              >
+                <Lock size={16} />
+                Unlock with Google
+              </button>
+            </div>
+          )}
+
+          {currentUser && (
+            currentUser.uid === report.userId ? (
+              <div className="flex flex-col gap-2.5 pt-1">
+                {report.status !== 'recovered' && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(report)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#1e40af]"
+                  >
+                    <Pencil size={16} />
+                    Entry Edit Karein
+                  </button>
+                )}
+
+                {report.status !== 'recovered' && (
+                  <button
+                    type="button"
+                    onClick={() => onRecovery(report)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-4 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#115e59]"
+                  >
+                    <CheckCircle2 size={17} />
+                    Mujhe Mera Phone Mil Gaya!
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onDelete(report.id)}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-[15px] font-bold transition-colors ${
+                    isDark
+                      ? 'border-[#f87171] bg-transparent text-[#fca5a5] hover:bg-[#450a0a]'
+                      : 'border-[#dc2626] bg-[#ffffff] text-[#b91c1c] hover:bg-[#fef2f2]'
+                  }`}
+                >
+                  <Trash2 size={17} />
+                  Apni Entry Delete Karein
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onReportFake(report.id)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#b45309] px-4 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#92400e]"
+              >
+                <Flag size={16} />
+                Report Fake Entry
+              </button>
+            )
+          )}
+        </div>
       </div>
-    )}
-  </motion.div>
-));
+    </motion.div>
+  );
+});
 
 const FeedPage: React.FC = () => {
   const { t } = useLanguage();
   const { currentUser, signInWithGoogle } = useAuth();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const [phones, setPhones] = useState<Report[]>(phonesCache.data);
   const [totalPhones, setTotalPhones] = useState(0);
   const [recoveredPhones, setRecoveredPhones] = useState(0);
@@ -700,8 +772,8 @@ const FeedPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {Array(6).fill(0).map((_, i) => <SkeletonCard key={i} />)}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {Array(6).fill(0).map((_, i) => <SkeletonCard key={i} isDark={isDark} />)}
         </div>
       ) : phones.length === 0 ? (
         <div className="text-center py-20 card-glass rounded-3xl p-10 border border-white/10">
@@ -711,7 +783,7 @@ const FeedPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-12">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {phones.map((report, idx) => (
               <PhoneCard 
                 key={report.id}
@@ -729,6 +801,7 @@ const FeedPage: React.FC = () => {
                 maskText={maskText}
                 formatDate={formatDate}
                 getTimeAgo={getTimeAgo}
+                isDark={isDark}
               />
             ))}
           </div>

@@ -10,6 +10,7 @@ import { Analytics } from '@vercel/analytics/react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import WelcomePopup from './components/WelcomePopup';
+import InAppBrowserBanner from './components/InAppBrowserBanner';
 
 // Lazy loading page components
 const HomePage = lazy(() => import('./components/HomePage'));
@@ -137,6 +138,7 @@ const App: React.FC = () => {
               }}
             />
           <Header />
+          <InAppBrowserBanner />
           <main className="mx-auto max-w-7xl">
             <Suspense fallback={<LoadingFallback />}>
               <Routes>

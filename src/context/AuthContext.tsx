@@ -8,6 +8,8 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase';
 import { toast } from 'react-hot-toast';
+import { isInAppBrowser } from '../lib/inAppBrowser';
+import { InAppBrowserNotice } from '../components/InAppBrowserBanner';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -21,6 +23,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showInAppPrompt, setShowInAppPrompt] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -31,6 +34,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const signInWithGoogle = async () => {
+    if (isInAppBrowser()) {
+      setShowInAppPrompt(true);
+      return;
+    }
+
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
@@ -58,6 +66,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   return (
     <AuthContext.Provider value={{ currentUser, loading, signInWithGoogle, logout }}>
       {!loading && children}
+      {showInAppPrompt && (
+        <InAppBrowserNotice
+          variant="modal"
+          onDismiss={() => setShowInAppPrompt(false)}
+        />
+      )}
     </AuthContext.Provider>
   );
 };
