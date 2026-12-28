@@ -5,13 +5,16 @@ import { db } from '../firebase';
 import { 
   collection, 
   query, 
+  where,
   onSnapshot, 
   doc, 
   updateDoc, 
   orderBy,
   writeBatch,
   getDoc,
-  serverTimestamp
+  getDocs,
+  serverTimestamp,
+  type DocumentReference
 } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -76,6 +79,11 @@ const AdminPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'verified' | 'flagged' | 'pending'>('all');
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const entries = publicEntries.map((pub) => ({
     ...pub,
@@ -202,29 +210,178 @@ const AdminPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (entryId: string) => {
+  const openDeleteModal = (entry: any) => {
+    if (!isVerifiedAdmin(currentUser)) {
+      const msg = 'Access denied: Only a verified admin can permanently delete entries.';
+      setDeleteNotice({ type: 'error', message: msg });
+      toast.error(msg);
+      return;
+    }
+    setDeleteTarget(entry);
+    setDeleteConfirmText('');
+    setDeleteError(null);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteTarget(null);
+    setDeleteConfirmText('');
+    setDeleteError(null);
+  };
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!deleteTarget) return;
+    const entry = deleteTarget;
+    const entryId: string = String(entry.id || '');
+    const modelLabel = `${entry.brand || ''} ${entry.model || ''}`.trim() || 'Unknown Model';
+    const imeiLabel = entry.imei || 'N/A';
+
+    if (!isVerifiedAdmin(currentUser)) {
+      const msg = 'Access denied: Only a verified admin can permanently delete entries.';
+      setDeleteError(msg);
+      setDeleteNotice({ type: 'error', message: msg });
+      toast.error(msg);
+      return;
+    }
+
+    if (deleteConfirmText !== 'DELETE') {
+      setDeleteError('Please type DELETE in uppercase to confirm.');
+      return;
+    }
+
+    if (!entryId) {
+      const msg = 'Invalid entry ID.';
+      setDeleteError(msg);
+      return;
+    }
+
+    setIsDeleting(true);
+    setDeleteError(null);
+    setDeleteNotice(null);
+    const toastId = toast.loading(`Permanently deleting ${modelLabel} (${imeiLabel})...`);
+
     try {
-      if (!isVerifiedAdmin(currentUser)) {
-        toast.error('Sirf verified admin delete kar sakta hai!');
-        return;
+      const toDelete = new Map<string, { ref: DocumentReference; col: string }>();
+      const registerDoc = (ref: DocumentReference, col: string) => {
+        toDelete.set(ref.path, { ref, col });
+      };
+
+      const directCollections = [
+        'phones',
+        'phonePrivate',
+        'recoveries',
+        'reports',
+        'flagged',
+        'shopAlerts',
+        'trash',
+        'phones_legacy_backup',
+        'recoveries_legacy_backup',
+      ] as const;
+
+      // 1) Check direct document IDs across primary, related, trash, and backup collections
+      const directSnaps = await Promise.all(
+        directCollections.map(async (col) => ({
+          col,
+          snap: await getDoc(doc(db, col, entryId)),
+        }))
+      );
+      for (const { col, snap } of directSnaps) {
+        if (snap.exists()) {
+          registerDoc(snap.ref, col);
+        }
       }
 
-      const confirmed = window.confirm(
-        'Kya aap sure hain? Ye entry permanently delete ho jaye gi. (Backup safe rahega)'
+      // 2) Query all related documents across collections
+      const relatedQueries: Array<{ col: string; q: ReturnType<typeof query> }> = [
+        { col: 'recoveries', q: query(collection(db, 'recoveries'), where('phoneId', '==', entryId)) },
+        { col: 'reports', q: query(collection(db, 'reports'), where('phoneId', '==', entryId)) },
+        { col: 'flagged', q: query(collection(db, 'flagged'), where('phoneId', '==', entryId)) },
+        { col: 'shopAlerts', q: query(collection(db, 'shopAlerts'), where('reportId', '==', entryId)) },
+        { col: 'trash', q: query(collection(db, 'trash'), where('phoneId', '==', entryId)) },
+        { col: 'trash', q: query(collection(db, 'trash'), where('reportId', '==', entryId)) },
+        { col: 'trash', q: query(collection(db, 'trash'), where('originalId', '==', entryId)) },
+        { col: 'phones_legacy_backup', q: query(collection(db, 'phones_legacy_backup'), where('phoneId', '==', entryId)) },
+        { col: 'recoveries_legacy_backup', q: query(collection(db, 'recoveries_legacy_backup'), where('phoneId', '==', entryId)) },
+      ];
+
+      const queryResults = await Promise.all(
+        relatedQueries.map(async ({ col, q }) => ({
+          col,
+          snap: await getDocs(q),
+        }))
       );
-      if (!confirmed) return;
 
-      const t = toast.loading("Delete ho raha hai...");
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'phones', entryId));
-      batch.delete(doc(db, 'phonePrivate', entryId));
-      await batch.commit();
+      const recoveryBackupChecks: Promise<void>[] = [];
+      for (const { col, snap } of queryResults) {
+        snap.docs.forEach((d) => {
+          registerDoc(d.ref, col);
+          if (col === 'recoveries') {
+            recoveryBackupChecks.push(
+              getDoc(doc(db, 'recoveries_legacy_backup', d.id)).then((bSnap) => {
+                if (bSnap.exists()) {
+                  registerDoc(bSnap.ref, 'recoveries_legacy_backup');
+                }
+              })
+            );
+          }
+        });
+      }
 
-      setPublicEntries(prev => prev.filter(e => e.id !== entryId));
-      toast.success('Entry delete ho gayi! ✅', { id: t });
+      if (recoveryBackupChecks.length > 0) {
+        await Promise.all(recoveryBackupChecks);
+      }
+
+      // 3) Commit deletes in safe batches (Firestore max 500 writes/batch)
+      const items = Array.from(toDelete.values());
+      const CHUNK_SIZE = 450;
+      for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(db);
+        const chunk = items.slice(i, i + CHUNK_SIZE);
+        for (const item of chunk) {
+          batch.delete(item.ref);
+        }
+        await batch.commit();
+      }
+
+      // Tally deleted docs by collection
+      const counts: Record<string, number> = {};
+      for (const item of items) {
+        counts[item.col] = (counts[item.col] || 0) + 1;
+      }
+      const breakdown = Object.entries(counts)
+        .map(([col, count]) => `${col}: ${count}`)
+        .join(', ');
+
+      setPublicEntries((prev) => prev.filter((e) => e.id !== entryId));
+      setPrivateMap((prev) => {
+        if (!(entryId in prev)) return prev;
+        const next = { ...prev };
+        delete next[entryId];
+        return next;
+      });
+      setShopAlerts((prev) => prev.filter((a) => a.reportId !== entryId));
+
+      const successMsg =
+        items.length > 0
+          ? `Permanently deleted ${modelLabel} (IMEI: ${imeiLabel}) — ${items.length} document(s) removed (${breakdown}).`
+          : `No matching documents found for ${modelLabel} (IMEI: ${imeiLabel}).`;
+
+      setDeleteTarget(null);
+      setDeleteConfirmText('');
+      setDeleteError(null);
+      setDeleteNotice({ type: 'success', message: successMsg });
+      toast.success(successMsg, { id: toastId, duration: 6000 });
     } catch (err: any) {
-      console.error('Delete error:', err.code, err.message);
-      toast.error('Delete nahi hua: ' + err.message);
+      console.error('Permanent delete error:', err);
+      const exactError = err?.code
+        ? `${err.code}: ${err.message || String(err)}`
+        : String(err?.message || err);
+      const errMsg = `Failed to permanently delete ${modelLabel} (IMEI: ${imeiLabel}): ${exactError}`;
+      setDeleteError(errMsg);
+      setDeleteNotice({ type: 'error', message: errMsg });
+      toast.error(errMsg, { id: toastId, duration: 8000 });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -731,6 +888,49 @@ const AdminPage: React.FC = () => {
           })}
         </div>
 
+        {/* DELETE RESULT BANNER */}
+        {deleteNotice && (
+          <div
+            role="status"
+            className={`rounded-2xl border p-5 flex items-start justify-between gap-4 ${
+              deleteNotice.type === 'success'
+                ? isDark
+                  ? 'bg-[#052e16] border-[#22c55e] text-[#f0fdf4]'
+                  : 'bg-[#f0fdf4] border-[#15803d] text-[#14532d]'
+                : isDark
+                  ? 'bg-[#2a1517] border-[#ef4444] text-[#fef2f2]'
+                  : 'bg-[#fef2f2] border-[#dc2626] text-[#991b1b]'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {deleteNotice.type === 'success' ? (
+                <CheckCircle2 className="shrink-0 mt-0.5" size={20} />
+              ) : (
+                <AlertTriangle className="shrink-0 mt-0.5" size={20} />
+              )}
+              <p className="text-[15px] font-semibold leading-relaxed break-words">
+                {deleteNotice.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDeleteNotice(null)}
+              aria-label="Dismiss message"
+              className={`p-1 rounded-lg cursor-pointer shrink-0 transition-colors ${
+                deleteNotice.type === 'success'
+                  ? isDark
+                    ? 'hover:bg-[#14532d]'
+                    : 'hover:bg-[#dcfce7]'
+                  : isDark
+                    ? 'hover:bg-[#450a0a]'
+                    : 'hover:bg-[#fee2e2]'
+              }`}
+            >
+              <X size={20} />
+            </button>
+          </div>
+        )}
+
         {/* DETAILED LISTING */}
         <div className="space-y-6">
           {loading ? (
@@ -779,7 +979,7 @@ const AdminPage: React.FC = () => {
                 idx={idx} 
                 isDark={isDark}
                 onStatusUpdate={handleStatusUpdate}
-                onDelete={() => handleDelete(entry.id)}
+                onDelete={() => openDeleteModal(entry)}
                 onEdit={() => setEditingEntry(entry)}
                 formatDate={formatDate}
               />
@@ -796,6 +996,22 @@ const AdminPage: React.FC = () => {
             isDark={isDark}
             onClose={() => setEditingEntry(null)} 
             onSave={handleEditSave} 
+          />
+        )}
+      </AnimatePresence>
+
+      {/* PERMANENT DELETE CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {deleteTarget && (
+          <DeleteConfirmModal
+            entry={deleteTarget}
+            isDark={isDark}
+            confirmText={deleteConfirmText}
+            onConfirmTextChange={setDeleteConfirmText}
+            isDeleting={isDeleting}
+            error={deleteError}
+            onCancel={closeDeleteModal}
+            onConfirm={handleConfirmPermanentDelete}
           />
         )}
       </AnimatePresence>
@@ -1298,14 +1514,281 @@ const AdminEntryCard = ({ entry, idx, isDark, onStatusUpdate, onDelete, onEdit, 
         </div>
         
         <button 
+          type="button"
           onClick={onDelete}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-[#ffffff] transition-colors text-[15px] font-bold cursor-pointer"
         >
           <Trash2 size={18} />
-          Delete Permanently
+          Permanently Delete
         </button>
       </div>
     </motion.div>
+  );
+};
+
+const DeleteConfirmModal: React.FC<{
+  entry: any;
+  isDark: boolean;
+  confirmText: string;
+  onConfirmTextChange: (val: string) => void;
+  isDeleting: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({
+  entry,
+  isDark,
+  confirmText,
+  onConfirmTextChange,
+  isDeleting,
+  error,
+  onCancel,
+  onConfirm,
+}) => {
+  const modelLabel = `${entry.brand || ''} ${entry.model || ''}`.trim() || 'Unknown Model';
+  const imeiLabel = entry.imei || 'N/A';
+  const isConfirmed = confirmText === 'DELETE';
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeleting) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDeleting, onCancel]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={() => {
+          if (!isDeleting) onCancel();
+        }}
+        className="absolute inset-0 bg-[#0f172a]/75"
+      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 16 }}
+        className={`relative z-10 w-full max-w-lg rounded-3xl border overflow-hidden shadow-2xl ${
+          isDark
+            ? 'bg-[#1e293b] border-[#dc2626] text-[#f8fafc]'
+            : 'bg-[#ffffff] border-[#dc2626] text-[#0f172a]'
+        }`}
+      >
+        <div
+          className={`p-6 border-b flex items-center justify-between gap-4 ${
+            isDark
+              ? 'bg-[#2a1517] border-[#7f1d1d]'
+              : 'bg-[#fef2f2] border-[#fca5a5]'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-[#dc2626] p-2.5 text-[#ffffff]">
+              <Trash2 size={22} />
+            </div>
+            <h2
+              id="delete-modal-title"
+              className={`text-xl font-extrabold ${
+                isDark ? 'text-[#fef2f2]' : 'text-[#991b1b]'
+              }`}
+            >
+              Permanently Delete Entry
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isDeleting}
+            aria-label="Close confirmation"
+            className={`p-2 rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed ${
+              isDark
+                ? 'text-[#fca5a5] hover:bg-[#450a0a]'
+                : 'text-[#991b1b] hover:bg-[#fee2e2]'
+            }`}
+          >
+            <X size={22} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
+          <div
+            className={`rounded-2xl border p-4 space-y-2 ${
+              isDark
+                ? 'bg-[#0f172a] border-[#334155]'
+                : 'bg-[#f8fafc] border-[#cbd5e1]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`text-[15px] font-semibold ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                }`}
+              >
+                Model
+              </span>
+              <span
+                className={`text-[16px] font-extrabold ${
+                  isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+                }`}
+              >
+                {modelLabel}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`text-[15px] font-semibold ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                }`}
+              >
+                IMEI
+              </span>
+              <span
+                className={`font-mono text-[15px] font-bold ${
+                  isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'
+                }`}
+              >
+                {imeiLabel}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`text-[15px] font-semibold ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                }`}
+              >
+                Status
+              </span>
+              <span
+                className={`px-3 py-0.5 rounded-lg text-[15px] font-bold uppercase border ${getStatusBadgeClass(
+                  entry.status
+                )}`}
+              >
+                {entry.status || 'unknown'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`text-[15px] font-semibold ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                }`}
+              >
+                Entry ID
+              </span>
+              <span
+                className={`font-mono text-[15px] font-semibold ${
+                  isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'
+                }`}
+              >
+                {entry.id}
+              </span>
+            </div>
+          </div>
+
+          <p
+            className={`text-[15px] leading-relaxed ${
+              isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'
+            }`}
+          >
+            This action cannot be undone. It will permanently delete the{' '}
+            <strong>phones</strong> and <strong>phonePrivate</strong> documents along with all related{' '}
+            <strong>recoveries</strong>, <strong>reports</strong>, <strong>flagged</strong>,{' '}
+            <strong>shopAlerts</strong>, <strong>trash</strong>,{' '}
+            <strong>phones_legacy_backup</strong>, and <strong>recoveries_legacy_backup</strong>{' '}
+            records for this entry.
+          </p>
+
+          <div>
+            <label
+              htmlFor="confirm-delete-input"
+              className={`block text-[15px] font-bold mb-2 ${
+                isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+              }`}
+            >
+              Type{' '}
+              <span
+                className={`font-mono ${
+                  isDark ? 'text-[#f87171]' : 'text-[#dc2626]'
+                }`}
+              >
+                DELETE
+              </span>{' '}
+              to confirm:
+            </label>
+            <input
+              id="confirm-delete-input"
+              type="text"
+              autoFocus
+              autoComplete="off"
+              disabled={isDeleting}
+              value={confirmText}
+              onChange={(e) => onConfirmTextChange(e.target.value)}
+              placeholder="Type DELETE"
+              className={`w-full border rounded-xl px-4 py-3 text-[15px] font-mono font-bold outline-none focus:ring-2 focus:ring-[#dc2626] ${
+                isDark
+                  ? 'bg-[#0f172a] border-[#475569] text-[#f8fafc] placeholder:text-[#94a3b8]'
+                  : 'bg-[#ffffff] border-[#94a3b8] text-[#0f172a] placeholder:text-[#64748b]'
+              }`}
+            />
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className={`rounded-xl border p-4 text-[15px] font-semibold leading-relaxed break-words ${
+                isDark
+                  ? 'bg-[#2a1517] border-[#ef4444] text-[#fef2f2]'
+                  : 'bg-[#fef2f2] border-[#dc2626] text-[#991b1b]'
+              }`}
+            >
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div
+          className={`p-6 border-t flex flex-col sm:flex-row gap-3 ${
+            isDark
+              ? 'bg-[#0f172a] border-[#334155]'
+              : 'bg-[#f8fafc] border-[#cbd5e1]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={!isConfirmed || isDeleting}
+            className={`flex-1 flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-[15px] font-bold transition-colors ${
+              !isConfirmed || isDeleting
+                ? isDark
+                  ? 'bg-[#334155] border border-[#475569] text-[#cbd5e1] cursor-not-allowed'
+                  : 'bg-[#e2e8f0] border border-[#94a3b8] text-[#334155] cursor-not-allowed'
+                : 'bg-[#dc2626] hover:bg-[#b91c1c] text-[#ffffff] cursor-pointer'
+            }`}
+          >
+            {isDeleting ? (
+              <Loader2 className="animate-spin" size={18} />
+            ) : (
+              <Trash2 size={18} />
+            )}
+            {isDeleting ? 'Deleting...' : 'Permanently Delete'}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isDeleting}
+            className={`px-8 py-3.5 rounded-2xl border font-bold text-[15px] transition-colors cursor-pointer disabled:cursor-not-allowed ${
+              isDark
+                ? 'bg-[#334155] border-[#475569] text-[#f8fafc] hover:bg-[#475569]'
+                : 'bg-[#ffffff] border-[#94a3b8] text-[#0f172a] hover:bg-[#e2e8f0]'
+            }`}
+          >
+            Cancel
+          </button>
+        </div>
+      </motion.div>
+    </div>
   );
 };
 
