@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   PUBLIC_PHONE_PII_FIELDS,
   isVerifiedAdmin,
@@ -97,6 +98,8 @@ function buildCleanPublicPhonePayload(data: Record<string, any>) {
 
 const MigrationPanel: React.FC<{ onComplete?: () => void }> = ({ onComplete }) => {
   const { currentUser } = useAuth();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const isAdmin = isVerifiedAdmin(currentUser);
   const [expanded, setExpanded] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -295,60 +298,125 @@ const MigrationPanel: React.FC<{ onComplete?: () => void }> = ({ onComplete }) =
   };
 
   return (
-    <div className="glass rounded-[2rem] border border-pak-orange/30 overflow-hidden">
+    <div
+      className={`rounded-3xl border overflow-hidden ${
+        isDark
+          ? 'bg-[#1e293b] border-[#334155] shadow-lg'
+          : 'bg-[#ffffff] border-[#cbd5e1] shadow-sm'
+      }`}
+    >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="w-full px-8 py-5 flex items-center justify-between text-left hover:bg-white/5 transition-all"
+        className={`w-full px-6 sm:px-8 py-5 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer ${
+          isDark ? 'hover:bg-[#263549]' : 'hover:bg-[#f8fafc]'
+        }`}
       >
-        <div className="flex items-center gap-3">
-          <Database className="text-pak-orange" size={20} />
+        <div className="flex items-center gap-4">
+          <div
+            className={`shrink-0 rounded-2xl p-3 border ${
+              isDark
+                ? 'bg-[#271f14] border-[#b45309] text-[#fcd34d]'
+                : 'bg-[#fef3c7] border-[#f59e0b] text-[#92400e]'
+            }`}
+          >
+            <Database size={22} />
+          </div>
           <div>
-            <div className="text-sm font-black uppercase tracking-widest text-white">
+            <div
+              className={`text-[16px] font-bold tracking-tight ${
+                isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+              }`}
+            >
               One-Time PII Migration Tool (Admin Only)
             </div>
-            <div className="text-xs text-white/50 mt-0.5">
+            <div
+              className={`text-[15px] mt-0.5 leading-snug ${
+                isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+              }`}
+            >
               Move personal data from public phones to phonePrivate with full backups. Nothing is deleted.
             </div>
           </div>
         </div>
-        <span className="text-xs font-black uppercase tracking-widest text-pak-orange">
+        <span
+          className={`shrink-0 px-4 py-2 rounded-xl text-[15px] font-bold border ${
+            isDark
+              ? 'bg-[#0f766e] border-[#0f766e] text-[#ffffff]'
+              : 'bg-[#0f766e] border-[#0f766e] text-[#ffffff]'
+          }`}
+        >
           {expanded ? 'Hide' : 'Open'}
         </span>
       </button>
 
       {expanded && (
-        <div className="px-8 pb-8 pt-2 border-t border-white/10 space-y-6">
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-xs text-white/60 leading-relaxed">
-              Run <strong>Step 1</strong> first (backs up original docs to{' '}
-              <code>phones_legacy_backup</code> &amp; <code>recoveries_legacy_backup</code> and copies
-              private fields to <code>phonePrivate</code>). Only after verifying counts, run{' '}
-              <strong>Step 2</strong> to remove personal fields from public docs.
+        <div
+          className={`px-6 sm:px-8 pb-8 pt-6 border-t space-y-6 ${
+            isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p
+              className={`text-[15px] leading-relaxed ${
+                isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'
+              }`}
+            >
+              Run <strong className={isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'}>Step 1</strong> first (backs up original docs to{' '}
+              <code
+                className={`px-1.5 py-0.5 rounded font-mono text-[15px] ${
+                  isDark ? 'bg-[#0f172a] text-[#5eead4]' : 'bg-[#f1f5f9] text-[#0f766e]'
+                }`}
+              >
+                phones_legacy_backup
+              </code>{' '}
+              &amp;{' '}
+              <code
+                className={`px-1.5 py-0.5 rounded font-mono text-[15px] ${
+                  isDark ? 'bg-[#0f172a] text-[#5eead4]' : 'bg-[#f1f5f9] text-[#0f766e]'
+                }`}
+              >
+                recoveries_legacy_backup
+              </code>{' '}
+              and copies private fields to{' '}
+              <code
+                className={`px-1.5 py-0.5 rounded font-mono text-[15px] ${
+                  isDark ? 'bg-[#0f172a] text-[#5eead4]' : 'bg-[#f1f5f9] text-[#0f766e]'
+                }`}
+              >
+                phonePrivate
+              </code>
+              ). Only after verifying counts, run{' '}
+              <strong className={isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'}>Step 2</strong> to remove personal fields from public docs.
             </p>
             <button
               type="button"
               onClick={scanStats}
               disabled={scanning || !!runningStep}
-              className="shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/15 disabled:opacity-50"
+              className={`shrink-0 flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[15px] font-bold border transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                isDark
+                  ? 'bg-[#334155] border-[#475569] text-[#f8fafc] hover:bg-[#475569]'
+                  : 'bg-[#f1f5f9] border-[#94a3b8] text-[#0f172a] hover:bg-[#e2e8f0]'
+              }`}
             >
-              <RefreshCw size={14} className={scanning ? 'animate-spin' : ''} />
+              <RefreshCw size={16} className={scanning ? 'animate-spin' : ''} />
               Refresh
             </button>
           </div>
 
           {stats && (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
-              <StatMini label="Total phones" value={stats.totalPhones} />
-              <StatMini label="Phones w/ PII" value={stats.phonesWithPii} warn={stats.phonesWithPii > 0} />
-              <StatMini label="phones_legacy_backup" value={stats.backupPhones} />
-              <StatMini label="phonePrivate" value={stats.privatePhones} />
+              <StatMini label="Total phones" value={stats.totalPhones} isDark={isDark} />
+              <StatMini label="Phones w/ PII" value={stats.phonesWithPii} warn={stats.phonesWithPii > 0} isDark={isDark} />
+              <StatMini label="phones_legacy_backup" value={stats.backupPhones} isDark={isDark} />
+              <StatMini label="phonePrivate" value={stats.privatePhones} isDark={isDark} />
               <StatMini
                 label="Recoveries w/ name"
                 value={stats.recoveriesWithOwnerName}
                 warn={stats.recoveriesWithOwnerName > 0}
+                isDark={isDark}
               />
-              <StatMini label="recoveries backup" value={stats.backupRecoveries} />
+              <StatMini label="recoveries backup" value={stats.backupRecoveries} isDark={isDark} />
             </div>
           )}
 
@@ -357,39 +425,62 @@ const MigrationPanel: React.FC<{ onComplete?: () => void }> = ({ onComplete }) =
               type="button"
               onClick={runStep1BackupAndCopy}
               disabled={!!runningStep}
-              className="flex-1 flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-pak-teal text-navy-900 font-black uppercase tracking-widest text-xs disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-[#0f766e] hover:bg-[#115e59] text-[#ffffff] font-bold text-[15px] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-[#475569] disabled:text-[#e2e8f0]"
             >
-              {runningStep === 'backup' ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+              {runningStep === 'backup' ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
               Step 1: Backup &amp; Copy to Private
             </button>
 
-            <div className="flex-1 flex flex-col gap-3 p-4 rounded-2xl bg-pak-red/5 border border-pak-red/20">
-              <label className="flex items-start gap-2.5 text-xs text-white/75 cursor-pointer">
+            <div
+              className={`flex-1 flex flex-col gap-4 p-5 rounded-2xl border ${
+                isDark
+                  ? 'bg-[#2a1517] border-[#b91c1c]'
+                  : 'bg-[#fef2f2] border-[#fca5a5]'
+              }`}
+            >
+              <label
+                className={`flex items-start gap-3 text-[15px] leading-snug cursor-pointer ${
+                  isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={confirmStrip}
                   onChange={(e) => setConfirmStrip(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-1 w-4 h-4 accent-[#dc2626] shrink-0"
                 />
                 <span>
                   I verified Step 1 backups and want to strip personal fields from public{' '}
-                  <code>phones</code> and <code>recoveries</code> (backups stay saved).
+                  <code className="font-mono font-semibold">phones</code> and{' '}
+                  <code className="font-mono font-semibold">recoveries</code> (backups stay saved).
                 </span>
               </label>
               <button
                 type="button"
                 onClick={runStep2StripPublicPii}
                 disabled={!confirmStrip || !!runningStep}
-                className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-pak-red text-white font-black uppercase tracking-widest text-xs disabled:opacity-40"
+                className={`flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-[15px] transition-colors ${
+                  !confirmStrip || !!runningStep
+                    ? isDark
+                      ? 'bg-[#334155] border border-[#475569] text-[#cbd5e1] cursor-not-allowed'
+                      : 'bg-[#e2e8f0] border border-[#94a3b8] text-[#334155] cursor-not-allowed'
+                    : 'bg-[#dc2626] hover:bg-[#b91c1c] text-[#ffffff] cursor-pointer'
+                }`}
               >
-                {runningStep === 'strip' ? <Loader2 size={16} className="animate-spin" /> : <ShieldAlert size={16} />}
+                {runningStep === 'strip' ? <Loader2 size={18} className="animate-spin" /> : <ShieldAlert size={18} />}
                 Step 2: Strip PII from Public Docs
               </button>
             </div>
           </div>
 
           {log.length > 0 && (
-            <div className="bg-black/40 border border-white/10 rounded-xl p-4 font-mono text-[11px] text-white/70 space-y-1 max-h-40 overflow-y-auto">
+            <div
+              className={`border rounded-2xl p-4 font-mono text-[15px] space-y-1.5 max-h-48 overflow-y-auto ${
+                isDark
+                  ? 'bg-[#0f172a] border-[#334155] text-[#e2e8f0]'
+                  : 'bg-[#f8fafc] border-[#cbd5e1] text-[#0f172a]'
+              }`}
+            >
               {log.map((line, i) => (
                 <div key={i}>{line}</div>
               ))}
@@ -401,10 +492,49 @@ const MigrationPanel: React.FC<{ onComplete?: () => void }> = ({ onComplete }) =
   );
 };
 
-const StatMini = ({ label, value, warn }: { label: string; value: number; warn?: boolean }) => (
-  <div className={`p-3 rounded-xl border ${warn ? 'border-pak-orange/40 bg-pak-orange/10' : 'border-white/10 bg-white/5'}`}>
-    <div className={`text-2xl font-black ${warn ? 'text-pak-orange' : 'text-white'}`}>{value}</div>
-    <div className="text-[10px] font-bold uppercase tracking-wider text-white/50 mt-1">{label}</div>
+const StatMini: React.FC<{ label: string; value: number; warn?: boolean; isDark: boolean }> = ({
+  label,
+  value,
+  warn,
+  isDark,
+}) => (
+  <div
+    className={`p-3.5 rounded-2xl border ${
+      warn
+        ? isDark
+          ? 'border-[#d97706] bg-[#271f14]'
+          : 'border-[#f59e0b] bg-[#fef3c7]'
+        : isDark
+          ? 'border-[#334155] bg-[#0f172a]'
+          : 'border-[#cbd5e1] bg-[#f8fafc]'
+    }`}
+  >
+    <div
+      className={`text-2xl font-extrabold tabular-nums ${
+        warn
+          ? isDark
+            ? 'text-[#fcd34d]'
+            : 'text-[#92400e]'
+          : isDark
+            ? 'text-[#f8fafc]'
+            : 'text-[#0f172a]'
+      }`}
+    >
+      {value}
+    </div>
+    <div
+      className={`text-[15px] font-semibold mt-1 leading-tight break-words ${
+        warn
+          ? isDark
+            ? 'text-[#fde68a]'
+            : 'text-[#78350f]'
+          : isDark
+            ? 'text-[#cbd5e1]'
+            : 'text-[#475569]'
+      }`}
+    >
+      {label}
+    </div>
   </div>
 );
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { db } from '../firebase';
 import { 
   collection, 
@@ -49,8 +50,23 @@ import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { isSafeHttpsUrl, isVerifiedAdmin, sanitizeOptionalHttpsUrl } from '../lib/security';
 import MigrationPanel from './MigrationPanel';
 
+function getStatusBadgeClass(status: string): string {
+  switch (status) {
+    case 'verified':
+      return 'bg-[#15803d] text-[#ffffff] border-[#15803d]';
+    case 'flagged':
+      return 'bg-[#dc2626] text-[#ffffff] border-[#dc2626]';
+    case 'recovered':
+      return 'bg-[#1d4ed8] text-[#ffffff] border-[#1d4ed8]';
+    default:
+      return 'bg-[#b45309] text-[#ffffff] border-[#b45309]';
+  }
+}
+
 const AdminPage: React.FC = () => {
   const { currentUser } = useAuth();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const isAdminUser = isVerifiedAdmin(currentUser);
   const [publicEntries, setPublicEntries] = useState<any[]>([]);
   const [privateMap, setPrivateMap] = useState<Record<string, any>>({});
@@ -116,12 +132,42 @@ const AdminPage: React.FC = () => {
 
   if (!currentUser || !isAdminUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="glass p-12 rounded-3xl text-center max-w-md">
-          <AlertTriangle className="mx-auto text-pak-red mb-6" size={64} />
-          <h1 className="text-3xl font-black text-white mb-4 uppercase tracking-tighter">Access Denied</h1>
-          <p className="text-white/50 mb-8 font-medium leading-relaxed">This page is restricted to authorized administrative personnel only.</p>
-          <a href="/" className="btn-glass-primary inline-block px-10 py-4 rounded-2xl uppercase font-black tracking-widest text-xs">Return Home</a>
+      <div
+        className={`min-h-screen flex items-center justify-center p-4 ${
+          isDark ? 'bg-[#0f172a]' : 'bg-[#f1f5f9]'
+        }`}
+      >
+        <div
+          className={`p-10 sm:p-12 rounded-3xl text-center max-w-md border ${
+            isDark
+              ? 'bg-[#1e293b] border-[#334155] shadow-lg'
+              : 'bg-[#ffffff] border-[#cbd5e1] shadow-sm'
+          }`}
+        >
+          <AlertTriangle
+            className={`mx-auto mb-6 ${isDark ? 'text-[#f87171]' : 'text-[#dc2626]'}`}
+            size={64}
+          />
+          <h1
+            className={`text-3xl font-extrabold mb-4 tracking-tight ${
+              isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+            }`}
+          >
+            Access Denied
+          </h1>
+          <p
+            className={`text-[15px] mb-8 font-medium leading-relaxed ${
+              isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+            }`}
+          >
+            This page is restricted to authorized administrative personnel only.
+          </p>
+          <a
+            href="/"
+            className="inline-block px-8 py-3.5 rounded-2xl bg-[#0f766e] hover:bg-[#115e59] text-[#ffffff] font-bold text-[15px] transition-colors"
+          >
+            Return Home
+          </a>
         </div>
       </div>
     );
@@ -294,33 +340,69 @@ const AdminPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen pt-24 pb-20 px-4 sm:px-6 lg:px-8 bg-black">
-      <div className="max-w-7xl mx-auto space-y-10">
+    <div
+      className={`min-h-screen pt-24 pb-20 px-4 sm:px-6 lg:px-8 ${
+        isDark ? 'bg-[#0f172a] text-[#f8fafc]' : 'bg-[#f1f5f9] text-[#0f172a]'
+      }`}
+    >
+      <div className="max-w-7xl mx-auto space-y-8">
         
         {/* HEADER SECTION */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               className="flex items-center gap-3 mb-2"
             >
-              <div className="bg-pak-teal/20 p-2 rounded-xl border border-pak-teal/30">
-                <ShieldCheck size={24} className="text-pak-teal" />
+              <div
+                className={`p-2 rounded-xl border ${
+                  isDark
+                    ? 'bg-[#112a2e] border-[#0f766e] text-[#5eead4]'
+                    : 'bg-[#ccfbf1] border-[#0f766e] text-[#0f766e]'
+                }`}
+              >
+                <ShieldCheck size={24} />
               </div>
-              <span className="text-pak-teal font-black uppercase tracking-[0.3em] text-xs">Admin Control Center</span>
+              <span
+                className={`font-bold uppercase tracking-wider text-[15px] ${
+                  isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'
+                }`}
+              >
+                Admin Control Center
+              </span>
             </motion.div>
-            <h1 className="font-display text-5xl sm:text-6xl font-black text-white tracking-tighter">
-              Manage <span className="text-pak-teal">Registry</span>
+            <h1
+              className={`font-display text-4xl sm:text-5xl font-extrabold tracking-tight ${
+                isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+              }`}
+            >
+              Manage{' '}
+              <span className={isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'}>
+                Registry
+              </span>
             </h1>
           </div>
           
-          <div className="glass rounded-[2rem] flex items-center p-2 px-6 border border-white/10 w-full md:w-[400px] shadow-2xl focus-within:border-pak-teal/50 focus-within:ring-4 focus-within:ring-pak-teal/10 transition-all">
-            <Search className="text-white/20" size={24} />
+          <div
+            className={`rounded-2xl flex items-center px-4 border w-full md:w-[420px] transition-all focus-within:ring-2 focus-within:ring-[#0f766e] ${
+              isDark
+                ? 'bg-[#1e293b] border-[#475569]'
+                : 'bg-[#ffffff] border-[#94a3b8] shadow-sm'
+            }`}
+          >
+            <Search
+              className={`shrink-0 ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}
+              size={22}
+            />
             <input 
               type="text"
               placeholder="IMEI, Name, CNIC, or City..."
-              className="bg-transparent border-none text-white p-4 w-full outline-none text-base font-bold placeholder:text-white/20"
+              className={`bg-transparent border-none p-3.5 w-full outline-none text-[15px] font-medium ${
+                isDark
+                  ? 'text-[#f8fafc] placeholder:text-[#94a3b8]'
+                  : 'text-[#0f172a] placeholder:text-[#64748b]'
+              }`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -332,35 +414,63 @@ const AdminPage: React.FC = () => {
 
         {/* STATS GRID */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Total" value={stats.total} icon={<LayoutGrid />} color="text-white" bg="bg-white/5" delay={0} />
-          <StatCard title="Pending" value={stats.pending} icon={<Clock />} color="text-pak-orange" bg="bg-pak-orange/10" delay={0.1} />
-          <StatCard title="Verified" value={stats.verified} icon={<CheckCircle2 />} color="text-pak-teal" bg="bg-pak-teal/10" delay={0.2} />
-          <StatCard title="Flagged" value={stats.flagged} icon={<AlertTriangle />} color="text-pak-red" bg="bg-pak-red/10" delay={0.3} />
+          <StatCard title="Total" value={stats.total} icon={<LayoutGrid />} variant="neutral" isDark={isDark} delay={0} />
+          <StatCard title="Pending" value={stats.pending} icon={<Clock />} variant="pending" isDark={isDark} delay={0.05} />
+          <StatCard title="Verified" value={stats.verified} icon={<CheckCircle2 />} variant="verified" isDark={isDark} delay={0.1} />
+          <StatCard title="Flagged" value={stats.flagged} icon={<AlertTriangle />} variant="flagged" isDark={isDark} delay={0.15} />
         </div>
 
         {/* SHOP ALERTS SECTION (Admin Only) */}
-        <section className="glass rounded-[2.5rem] border border-amber-400/25 p-6 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl border border-amber-400/30 bg-amber-500/15 p-3 text-amber-300">
+        <section
+          className={`rounded-3xl border p-6 sm:p-8 space-y-6 ${
+            isDark
+              ? 'bg-[#1e293b] border-[#d97706] shadow-lg'
+              : 'bg-[#ffffff] border-[#f59e0b] shadow-sm'
+          }`}
+        >
+          <div
+            className={`flex flex-wrap items-center justify-between gap-4 border-b pb-5 ${
+              isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+            }`}
+          >
+            <div className="flex items-center gap-3.5">
+              <div
+                className={`rounded-2xl border p-3 ${
+                  isDark
+                    ? 'border-[#b45309] bg-[#271f14] text-[#fcd34d]'
+                    : 'border-[#f59e0b] bg-[#fef3c7] text-[#92400e]'
+                }`}
+              >
                 <Store size={24} />
               </div>
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-black text-white tracking-tight">
+                <h2
+                  className={`font-display text-2xl sm:text-3xl font-extrabold tracking-tight ${
+                    isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+                  }`}
+                >
                   Shop Alerts
                 </h2>
-                <p className="text-xs font-bold uppercase tracking-widest text-white/45">
+                <p
+                  className={`text-[15px] font-medium ${
+                    isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                  }`}
+                >
                   Newest first &bull; {shopAlerts.length} total
                 </p>
               </div>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/15 px-5 py-2.5 text-xs font-black uppercase tracking-widest text-amber-300">
-              <Clock size={14} /> Pending: {pendingShopAlertsCount}
+            <div className="inline-flex items-center gap-2 rounded-xl bg-[#b45309] px-5 py-2.5 text-[15px] font-bold text-[#ffffff]">
+              <Clock size={16} /> Pending: {pendingShopAlertsCount}
             </div>
           </div>
 
           {shopAlerts.length === 0 ? (
-            <div className="py-10 text-center text-sm font-medium text-white/40">
+            <div
+              className={`py-10 text-center text-[15px] font-medium ${
+                isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+              }`}
+            >
               No shop alerts received yet.
             </div>
           ) : (
@@ -377,32 +487,52 @@ const AdminPage: React.FC = () => {
                 return (
                   <div
                     key={alert.id}
-                    className={`rounded-3xl border p-5 sm:p-6 space-y-5 transition-all ${
+                    className={`rounded-2xl border p-5 sm:p-6 space-y-5 ${
                       isPending
-                        ? 'border-amber-400/40 bg-amber-500/[0.06]'
-                        : 'border-white/10 bg-white/[0.03]'
+                        ? isDark
+                          ? 'border-[#d97706] bg-[#271f14]'
+                          : 'border-[#f59e0b] bg-[#fffbeb]'
+                        : isDark
+                          ? 'border-[#334155] bg-[#0f172a]'
+                          : 'border-[#cbd5e1] bg-[#f8fafc]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${
+                        isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <span
-                            className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest border ${
+                            className={`rounded-full px-3.5 py-1 text-[15px] font-bold border ${
                               isPending
-                                ? 'bg-amber-400 text-slate-950 border-amber-400'
-                                : 'bg-pak-teal/20 text-pak-teal border-pak-teal/30'
+                                ? 'bg-[#b45309] text-[#ffffff] border-[#b45309]'
+                                : 'bg-[#0f766e] text-[#ffffff] border-[#0f766e]'
                             }`}
                           >
                             {isPending ? 'PENDING' : 'HANDLED'}
                           </span>
-                          <span className="font-mono text-xs font-black text-pak-teal">
+                          <span
+                            className={`font-mono text-[15px] font-bold ${
+                              isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'
+                            }`}
+                          >
                             IMEI: {alert.imei}
                           </span>
-                          <span className="font-mono text-[11px] text-white/45">
+                          <span
+                            className={`font-mono text-[15px] ${
+                              isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                            }`}
+                          >
                             Report: #{String(alert.reportId || '').slice(0, 8).toUpperCase()}
                           </span>
                         </div>
-                        <div className="text-[11px] font-semibold text-white/45">
+                        <div
+                          className={`text-[15px] font-medium ${
+                            isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                          }`}
+                        >
                           Submitted: {formatDate(alert.createdAt)}
                           {alert.handledAt ? ` • Handled: ${formatDate(alert.handledAt)}` : ''}
                         </div>
@@ -413,90 +543,141 @@ const AdminPage: React.FC = () => {
                           type="button"
                           onClick={() => handleMarkShopAlertHandled(alert.id)}
                           disabled={markingAlertId === alert.id}
-                          className="inline-flex items-center gap-2 rounded-xl bg-pak-teal px-5 py-2.5 text-xs font-black uppercase tracking-widest text-navy-900 transition-all hover:brightness-110 disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-5 py-2.5 text-[15px] font-bold text-[#ffffff] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-[#475569]"
                         >
                           {markingAlertId === alert.id ? (
-                            <Loader2 className="animate-spin" size={14} />
+                            <Loader2 className="animate-spin" size={16} />
                           ) : (
-                            <CheckCircle2 size={14} />
+                            <CheckCircle2 size={16} />
                           )}
                           Mark handled
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-pak-teal/30 bg-pak-teal/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-pak-teal">
-                          <CheckCircle2 size={14} /> Handled
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-[15px] font-bold ${
+                            isDark
+                              ? 'border-[#0f766e] bg-[#112a2e] text-[#5eead4]'
+                              : 'border-[#0f766e] bg-[#ccfbf1] text-[#0f766e]'
+                          }`}
+                        >
+                          <CheckCircle2 size={16} /> Handled
                         </span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       {/* Shop Details */}
-                      <div className="space-y-3 rounded-2xl border border-white/10 bg-black/30 p-4">
-                        <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-amber-300">
-                          <Store size={14} /> Shop Details
+                      <div
+                        className={`space-y-3.5 rounded-2xl border p-5 ${
+                          isDark
+                            ? 'border-[#334155] bg-[#1e293b]'
+                            : 'border-[#cbd5e1] bg-[#ffffff]'
+                        }`}
+                      >
+                        <h3
+                          className={`flex items-center gap-2 text-[15px] font-bold uppercase tracking-wide ${
+                            isDark ? 'text-[#fcd34d]' : 'text-[#92400e]'
+                          }`}
+                        >
+                          <Store size={18} /> Shop Details
                         </h3>
-                        <InfoRow label="Shop Name" value={alert.shopName} bold />
-                        <InfoRow label="Contact Person" value={alert.contactPerson} icon={<User size={13} />} />
+                        <InfoRow label="Shop Name" value={alert.shopName} bold isDark={isDark} />
+                        <InfoRow label="Contact Person" value={alert.contactPerson} icon={<User size={16} />} isDark={isDark} />
                         <InfoRow
                           label="Phone"
                           value={alert.phone}
-                          icon={<Phone size={13} />}
+                          icon={<Phone size={16} />}
                           link={shopPhoneClean ? `tel:${shopPhoneClean}` : undefined}
+                          isDark={isDark}
                         />
                         {shopWa && /^\d{10,15}$/.test(shopWa) && (
                           <InfoRow
                             label="Shop WhatsApp"
                             value={alert.phone}
-                            icon={<MessageCircle size={13} className="text-[#25D366]" />}
+                            icon={<MessageCircle size={16} className={isDark ? 'text-[#4ade80]' : 'text-[#15803d]'} />}
                             link={`https://wa.me/${shopWa}`}
                             linkText="Open Chat"
+                            whatsapp
+                            isDark={isDark}
                           />
                         )}
-                        <InfoRow label="Shop Address" value={alert.shopAddress} icon={<MapPin size={13} />} />
-                        <InfoRow label="Google Email" value={alert.reporterEmail} />
+                        <InfoRow label="Shop Address" value={alert.shopAddress} icon={<MapPin size={16} />} isDark={isDark} />
+                        <InfoRow label="Google Email" value={alert.reporterEmail} isDark={isDark} />
                         {alert.note && (
-                          <div className="pt-2 border-t border-white/10">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-white/30 block mb-1">
+                          <div
+                            className={`pt-3 border-t ${
+                              isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+                            }`}
+                          >
+                            <span
+                              className={`text-[15px] font-semibold block mb-1 ${
+                                isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                              }`}
+                            >
                               Short Note
                             </span>
-                            <p className="text-xs text-white/80 leading-relaxed">{alert.note}</p>
+                            <p
+                              className={`text-[15px] leading-relaxed ${
+                                isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+                              }`}
+                            >
+                              {alert.note}
+                            </p>
                           </div>
                         )}
                       </div>
 
                       {/* Owner Private Contact Details (Admin only) */}
-                      <div className="space-y-3 rounded-2xl border border-pak-teal/20 bg-pak-teal/[0.04] p-4">
-                        <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-pak-teal">
-                          <User size={14} /> Owner Private Contact
+                      <div
+                        className={`space-y-3.5 rounded-2xl border p-5 ${
+                          isDark
+                            ? 'border-[#0f766e] bg-[#112a2e]'
+                            : 'border-[#5eead4] bg-[#f0fdfa]'
+                        }`}
+                      >
+                        <h3
+                          className={`flex items-center gap-2 text-[15px] font-bold uppercase tracking-wide ${
+                            isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'
+                          }`}
+                        >
+                          <User size={18} /> Owner Private Contact
                         </h3>
                         {reportPub ? (
                           <InfoRow
                             label="Device"
                             value={`${reportPub.brand || ''} ${reportPub.model || ''}`.trim() || 'Unknown'}
-                            icon={<Smartphone size={13} />}
+                            icon={<Smartphone size={16} />}
+                            isDark={isDark}
                           />
                         ) : null}
                         {reportPriv ? (
                           <>
-                            <InfoRow label="Owner Name" value={reportPriv.ownerName} bold />
+                            <InfoRow label="Owner Name" value={reportPriv.ownerName} bold isDark={isDark} />
                             <InfoRow
                               label="Contact No."
                               value={reportPriv.contactNumber}
-                              icon={<Phone size={13} />}
+                              icon={<Phone size={16} />}
                               link={ownerPhoneClean ? `tel:${ownerPhoneClean}` : undefined}
+                              isDark={isDark}
                             />
                             <InfoRow
                               label="WhatsApp No."
                               value={reportPriv.whatsappNumber}
-                              icon={<MessageCircle size={13} className="text-[#25D366]" />}
+                              icon={<MessageCircle size={16} className={isDark ? 'text-[#4ade80]' : 'text-[#15803d]'} />}
                               link={ownerWa && /^\d{10,15}$/.test(ownerWa) ? `https://wa.me/${ownerWa}` : undefined}
                               linkText="Open Chat"
+                              whatsapp
+                              isDark={isDark}
                             />
-                            <InfoRow label="Owner Email" value={reportPriv.userEmail} />
-                            <InfoRow label="City" value={reportPub?.city || reportPriv.address?.city} icon={<MapPin size={13} />} />
+                            <InfoRow label="Owner Email" value={reportPriv.userEmail} isDark={isDark} />
+                            <InfoRow label="City" value={reportPub?.city || reportPriv.address?.city} icon={<MapPin size={16} />} isDark={isDark} />
                           </>
                         ) : (
-                          <p className="text-xs text-white/50 italic">
+                          <p
+                            className={`text-[15px] ${
+                              isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'
+                            }`}
+                          >
                             Owner private details not found for report {alert.reportId}.
                           </p>
                         )}
@@ -510,37 +691,85 @@ const AdminPage: React.FC = () => {
         </section>
 
         {/* TABS CONTROLS */}
-        <div className="flex gap-3 overflow-x-auto pb-4 sticky top-24 z-20 scrollbar-hide py-2 backdrop-blur-md bg-black/50 mx-[-1rem] px-4">
-          {(['all', 'pending', 'verified', 'flagged'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-8 py-4 rounded-[1.5rem] text-[11px] font-black uppercase tracking-widest transition-all border shrink-0 flex items-center gap-2 ${
-                activeTab === tab 
-                  ? 'bg-pak-teal text-navy-900 border-pak-teal shadow-xl shadow-pak-teal/30 scale-105' 
-                  : 'bg-white/5 text-white/40 border-white/5 hover:bg-white/10'
-              }`}
-            >
-              <div className={`w-2 h-2 rounded-full ${
-                tab === 'verified' ? 'bg-pak-teal' : 
-                tab === 'flagged' ? 'bg-pak-red' : 
-                tab === 'pending' ? 'bg-pak-orange' : 'bg-white/40'
-              }`} />
-              {tab} ({stats[tab]})
-            </button>
-          ))}
+        <div
+          className={`flex gap-3 overflow-x-auto pb-3 sticky top-20 z-20 scrollbar-hide py-3 border-b mx-[-1rem] px-4 ${
+            isDark
+              ? 'bg-[#0f172a] border-[#334155]'
+              : 'bg-[#f1f5f9] border-[#cbd5e1]'
+          }`}
+        >
+          {(['all', 'pending', 'verified', 'flagged'] as const).map((tab) => {
+            const isActive = activeTab === tab;
+            const dotColor =
+              tab === 'verified'
+                ? 'bg-[#22c55e]'
+                : tab === 'flagged'
+                  ? 'bg-[#ef4444]'
+                  : tab === 'pending'
+                    ? 'bg-[#f59e0b]'
+                    : isActive
+                      ? 'bg-[#ffffff]'
+                      : isDark
+                        ? 'bg-[#cbd5e1]'
+                        : 'bg-[#475569]';
+            return (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`px-6 py-3 rounded-2xl text-[15px] font-bold capitalize transition-colors border shrink-0 flex items-center gap-2.5 cursor-pointer ${
+                  isActive
+                    ? 'bg-[#0f766e] text-[#ffffff] border-[#0f766e] shadow-sm'
+                    : isDark
+                      ? 'bg-[#1e293b] text-[#e2e8f0] border-[#334155] hover:bg-[#263549]'
+                      : 'bg-[#ffffff] text-[#0f172a] border-[#cbd5e1] hover:bg-[#e2e8f0]'
+                }`}
+              >
+                <span className={`w-2.5 h-2.5 rounded-full ${dotColor}`} />
+                {tab} ({stats[tab]})
+              </button>
+            );
+          })}
         </div>
 
         {/* DETAILED LISTING */}
-        <div className="space-y-8">
+        <div className="space-y-6">
           {loading ? (
-            <div className="py-32 flex flex-col items-center justify-center glass rounded-[3rem]">
-              <Loader2 className="animate-spin text-pak-teal mb-6" size={64} />
-              <p className="text-white/40 font-black uppercase tracking-[0.3em] text-sm animate-pulse">Scanning Decrypted Data Vault...</p>
+            <div
+              className={`py-24 flex flex-col items-center justify-center rounded-3xl border ${
+                isDark
+                  ? 'bg-[#1e293b] border-[#334155]'
+                  : 'bg-[#ffffff] border-[#cbd5e1]'
+              }`}
+            >
+              <Loader2
+                className={`animate-spin mb-5 ${
+                  isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'
+                }`}
+                size={52}
+              />
+              <p
+                className={`font-semibold text-[16px] ${
+                  isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'
+                }`}
+              >
+                Scanning Registry Vault...
+              </p>
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="py-32 text-center glass rounded-[3rem] border border-white/5">
-              <p className="text-white/20 text-xl font-bold italic tracking-tight">No results matched your high-level search...</p>
+            <div
+              className={`py-24 text-center rounded-3xl border ${
+                isDark
+                  ? 'bg-[#1e293b] border-[#334155]'
+                  : 'bg-[#ffffff] border-[#cbd5e1]'
+              }`}
+            >
+              <p
+                className={`text-[18px] font-semibold ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+                }`}
+              >
+                No results matched your search.
+              </p>
             </div>
           ) : (
             filteredEntries.map((entry, idx) => (
@@ -548,6 +777,7 @@ const AdminPage: React.FC = () => {
                 key={entry.id} 
                 entry={entry} 
                 idx={idx} 
+                isDark={isDark}
                 onStatusUpdate={handleStatusUpdate}
                 onDelete={() => handleDelete(entry.id)}
                 onEdit={() => setEditingEntry(entry)}
@@ -563,6 +793,7 @@ const AdminPage: React.FC = () => {
         {editingEntry && (
           <EditModal 
             entry={editingEntry} 
+            isDark={isDark}
             onClose={() => setEditingEntry(null)} 
             onSave={handleEditSave} 
           />
@@ -572,7 +803,7 @@ const AdminPage: React.FC = () => {
   );
 };
 
-const EditModal = ({ entry, onClose, onSave }: any) => {
+const EditModal = ({ entry, isDark, onClose, onSave }: any) => {
   const [formData, setFormData] = useState({ ...entry });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -587,54 +818,86 @@ const EditModal = ({ entry, onClose, onSave }: any) => {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="absolute inset-0 bg-black/90 backdrop-blur-sm" 
+        className="absolute inset-0 bg-[#0f172a]/75" 
       />
       <motion.div
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        initial={{ opacity: 0, scale: 0.95, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="glass rounded-[2rem] w-full max-w-2xl border border-white/10 relative z-10 overflow-hidden shadow-2xl"
+        exit={{ opacity: 0, scale: 0.95, y: 16 }}
+        className={`rounded-3xl w-full max-w-2xl border relative z-10 overflow-hidden shadow-2xl ${
+          isDark
+            ? 'bg-[#1e293b] border-[#475569] text-[#f8fafc]'
+            : 'bg-[#ffffff] border-[#cbd5e1] text-[#0f172a]'
+        }`}
       >
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          <h2 className="text-xl font-black text-white uppercase tracking-widest flex items-center gap-3">
-            <Edit className="text-pak-teal" /> Edit Registry Entry
+        <div
+          className={`p-6 border-b flex items-center justify-between ${
+            isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+          }`}
+        >
+          <h2
+            className={`text-xl font-extrabold flex items-center gap-3 ${
+              isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+            }`}
+          >
+            <Edit className={isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'} /> Edit Registry Entry
           </h2>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-all text-white/50 hover:text-white">
+          <button
+            onClick={onClose}
+            aria-label="Close modal"
+            className={`p-2 rounded-full transition-colors cursor-pointer ${
+              isDark
+                ? 'text-[#cbd5e1] hover:bg-[#334155] hover:text-[#f8fafc]'
+                : 'text-[#334155] hover:bg-[#e2e8f0] hover:text-[#0f172a]'
+            }`}
+          >
             <X size={24} />
           </button>
         </div>
         
-        <div className="p-8 max-h-[70vh] overflow-y-auto space-y-6">
-          <div className="grid grid-cols-2 gap-6">
-            <InputGroup label="Owner Name" name="ownerName" value={formData.ownerName} onChange={handleChange} />
-            <InputGroup label="CNIC Number" name="nicNumber" value={formData.nicNumber} onChange={handleChange} />
-            <InputGroup label="Contact Number" name="contactNumber" value={formData.contactNumber} onChange={handleChange} />
-            <InputGroup label="WhatsApp Number" name="whatsappNumber" value={formData.whatsappNumber} onChange={handleChange} />
-            <InputGroup label="Brand" name="brand" value={formData.brand} onChange={handleChange} />
-            <InputGroup label="Model" name="model" value={formData.model} onChange={handleChange} />
-            <InputGroup label="IMEI Number" name="imei" value={formData.imei} onChange={handleChange} />
-            <InputGroup label="Color" name="color" value={formData.color} onChange={handleChange} />
-            <InputGroup label="City" name="city" value={formData.city} onChange={handleChange} />
-            <InputGroup label="Loss Location" name="lossLocation" value={formData.lossLocation} onChange={handleChange} />
+        <div className="p-6 sm:p-8 max-h-[70vh] overflow-y-auto space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <InputGroup label="Owner Name" name="ownerName" value={formData.ownerName} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="CNIC Number" name="nicNumber" value={formData.nicNumber} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="Contact Number" name="contactNumber" value={formData.contactNumber} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="WhatsApp Number" name="whatsappNumber" value={formData.whatsappNumber} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="Brand" name="brand" value={formData.brand} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="Model" name="model" value={formData.model} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="IMEI Number" name="imei" value={formData.imei} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="Color" name="color" value={formData.color} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="City" name="city" value={formData.city} onChange={handleChange} isDark={isDark} />
+            <InputGroup label="Loss Location" name="lossLocation" value={formData.lossLocation} onChange={handleChange} isDark={isDark} />
             <div>
-              <label className="text-[10px] font-black uppercase text-white/40 tracking-widest mb-1.5 block">Report Type</label>
+              <label
+                className={`text-[15px] font-semibold mb-1.5 block ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+                }`}
+              >
+                Report Type
+              </label>
               <select 
                 name="reportType" 
                 value={formData.reportType} 
                 onChange={handleChange}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-pak-teal outline-none transition-all"
+                className="w-full rounded-xl px-4 py-3 text-[15px] outline-none"
               >
                 <option value="stolen">Stolen</option>
                 <option value="lost">Lost</option>
               </select>
             </div>
             <div>
-              <label className="text-[10px] font-black uppercase text-white/40 tracking-widest mb-1.5 block">Status</label>
+              <label
+                className={`text-[15px] font-semibold mb-1.5 block ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+                }`}
+              >
+                Status
+              </label>
               <select 
                 name="status" 
                 value={formData.status} 
                 onChange={handleChange}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-pak-teal outline-none transition-all"
+                className="w-full rounded-xl px-4 py-3 text-[15px] outline-none"
               >
                 <option value="pending">Pending</option>
                 <option value="verified">Verified</option>
@@ -643,27 +906,47 @@ const EditModal = ({ entry, onClose, onSave }: any) => {
             </div>
           </div>
           <div>
-            <label className="text-[10px] font-black uppercase text-white/40 tracking-widest mb-1.5 block">Description</label>
+            <label
+              className={`text-[15px] font-semibold mb-1.5 block ${
+                isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+              }`}
+            >
+              Description
+            </label>
             <textarea 
               name="description" 
               value={formData.description} 
               onChange={handleChange}
               rows={4}
-              className="w-full bg-white/5 border border-white/10 rounded-[1.5rem] px-5 py-4 text-sm text-white focus:border-pak-teal outline-none transition-all resize-none"
+              className={`w-full border rounded-2xl px-4 py-3 text-[15px] focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/30 outline-none transition-all resize-none ${
+                isDark
+                  ? 'bg-[#0f172a] border-[#475569] text-[#f8fafc] placeholder:text-[#94a3b8]'
+                  : 'bg-[#f8fafc] border-[#94a3b8] text-[#0f172a] placeholder:text-[#64748b]'
+              }`}
             />
           </div>
         </div>
 
-        <div className="p-8 bg-black/40 border-t border-white/5 flex gap-4">
+        <div
+          className={`p-6 border-t flex flex-col sm:flex-row gap-3 ${
+            isDark
+              ? 'bg-[#0f172a] border-[#334155]'
+              : 'bg-[#f8fafc] border-[#cbd5e1]'
+          }`}
+        >
           <button 
             onClick={() => onSave(formData)}
-            className="flex-1 bg-pak-teal text-navy-900 py-4 rounded-2xl font-black uppercase tracking-widest text-sm flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-pak-teal/20"
+            className="flex-1 bg-[#0f766e] hover:bg-[#115e59] text-[#ffffff] py-3.5 px-6 rounded-2xl font-bold text-[15px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <Save size={20} /> Save Changes
+            <Save size={18} /> Save Changes
           </button>
           <button 
             onClick={onClose}
-            className="px-8 py-4 rounded-2xl border border-white/10 text-white font-black uppercase tracking-widest text-sm hover:bg-white/5 transition-all"
+            className={`px-8 py-3.5 rounded-2xl border font-bold text-[15px] transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-[#334155] border-[#475569] text-[#f8fafc] hover:bg-[#475569]'
+                : 'bg-[#ffffff] border-[#94a3b8] text-[#0f172a] hover:bg-[#e2e8f0]'
+            }`}
           >
             Cancel
           </button>
@@ -673,201 +956,350 @@ const EditModal = ({ entry, onClose, onSave }: any) => {
   );
 };
 
-const InputGroup = ({ label, name, value, onChange }: any) => (
+const InputGroup = ({ label, name, value, onChange, isDark }: any) => (
   <div>
-    <label className="text-[10px] font-black uppercase text-white/40 tracking-widest mb-1.5 block">{label}</label>
+    <label
+      className={`text-[15px] font-semibold mb-1.5 block ${
+        isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+      }`}
+    >
+      {label}
+    </label>
     <input 
       type="text" 
       name={name} 
       value={value} 
       onChange={onChange}
-      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:border-pak-teal outline-none transition-all"
+      className={`w-full border rounded-xl px-4 py-2.5 text-[15px] focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/30 outline-none transition-all ${
+        isDark
+          ? 'bg-[#0f172a] border-[#475569] text-[#f8fafc]'
+          : 'bg-[#f8fafc] border-[#94a3b8] text-[#0f172a]'
+      }`}
     />
   </div>
 );
 
-const AdminEntryCard = ({ entry, idx, onStatusUpdate, onDelete, onEdit, formatDate }: any) => {
+const AdminEntryCard = ({ entry, idx, isDark, onStatusUpdate, onDelete, onEdit, formatDate }: any) => {
+  const cardBorder =
+    entry.status === 'verified'
+      ? isDark
+        ? 'border-[#15803d]'
+        : 'border-[#86efac]'
+      : entry.status === 'flagged'
+        ? isDark
+          ? 'border-[#dc2626]'
+          : 'border-[#fca5a5]'
+        : entry.status === 'recovered'
+          ? isDark
+            ? 'border-[#2563eb]'
+            : 'border-[#93c5fd]'
+          : isDark
+            ? 'border-[#334155]'
+            : 'border-[#cbd5e1]';
+
+  const headerBg =
+    entry.status === 'verified'
+      ? isDark
+        ? 'bg-[#0c2618]'
+        : 'bg-[#f0fdf4]'
+      : entry.status === 'flagged'
+        ? isDark
+          ? 'bg-[#2a1517]'
+          : 'bg-[#fef2f2]'
+        : entry.status === 'recovered'
+          ? isDark
+            ? 'bg-[#11203d]'
+            : 'bg-[#eff6ff]'
+          : isDark
+            ? 'bg-[#0f172a]'
+            : 'bg-[#f8fafc]';
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: idx * 0.05 }}
-      className={`glass rounded-[2.5rem] border overflow-hidden transition-all hover:shadow-2xl hover:shadow-pak-teal/5 ${
-        entry.status === 'verified' ? 'border-pak-teal/30 shadow-pak-teal/5' : 
-        entry.status === 'flagged' ? 'border-pak-red/30' : 'border-white/10'
+      transition={{ delay: Math.min(idx * 0.03, 0.3) }}
+      className={`rounded-3xl border overflow-hidden transition-shadow ${cardBorder} ${
+        isDark ? 'bg-[#1e293b] shadow-lg' : 'bg-[#ffffff] shadow-sm'
       }`}
     >
       {/* CARD HEADER */}
-      <div className={`px-8 py-5 flex items-center justify-between border-b border-white/5 ${
-        entry.status === 'verified' ? 'bg-pak-teal/5' : 
-        entry.status === 'flagged' ? 'bg-pak-red/5' : 'bg-white/5'
-      }`}>
-        <div className="flex items-center gap-4">
-          <div className={`px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 ${
-            entry.reportType === 'stolen' ? 'bg-pak-red/20 text-pak-red' : 'bg-pak-teal/20 text-pak-teal'
-          }`}>
-            <div className={`w-2 h-2 rounded-full animate-pulse ${entry.reportType === 'stolen' ? 'bg-pak-red' : 'bg-pak-teal'}`} />
-            {entry.reportType === 'stolen' ? '🚨 STOLEN Report' : '⚠️ LOST Report'}
-          </div>
-          <span className="text-white/30 text-[10px] font-black uppercase tracking-[0.2em]">Registry ID: #{entry.id.slice(0,8).toUpperCase()}</span>
+      <div
+        className={`px-6 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4 border-b ${headerBg} ${
+          isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={`px-3.5 py-1 rounded-full text-[15px] font-bold border ${
+              entry.reportType === 'stolen'
+                ? isDark
+                  ? 'bg-[#450a0a] text-[#fca5a5] border-[#dc2626]'
+                  : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5]'
+                : isDark
+                  ? 'bg-[#451a03] text-[#fde68a] border-[#d97706]'
+                  : 'bg-[#fef3c7] text-[#92400e] border-[#fcd34d]'
+            }`}
+          >
+            {entry.reportType === 'stolen' ? 'STOLEN Report' : 'LOST Report'}
+          </span>
+          <span
+            className={`font-mono text-[15px] font-semibold ${
+              isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+            }`}
+          >
+            ID: #{entry.id.slice(0, 8).toUpperCase()}
+          </span>
         </div>
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2 text-white/40 text-[11px] font-bold">
-            <Calendar size={14} className="text-pak-teal" />
+        <div className="flex flex-wrap items-center gap-4">
+          <div
+            className={`flex items-center gap-2 text-[15px] font-medium ${
+              isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'
+            }`}
+          >
+            <Calendar size={16} className={isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'} />
             Registered: {formatDate(entry.createdAt)}
           </div>
-          <div className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${
-            entry.status === 'verified' ? 'bg-pak-teal text-navy-900 border-pak-teal' :
-            entry.status === 'flagged' ? 'bg-pak-red text-white border-pak-red' :
-            'bg-pak-orange text-navy-900 border-pak-orange'
-          }`}>
+          <span
+            className={`px-4 py-1 rounded-xl text-[15px] font-bold uppercase tracking-wide border ${getStatusBadgeClass(
+              entry.status
+            )}`}
+          >
             {entry.status}
-          </div>
+          </span>
         </div>
       </div>
 
       {/* CARD CONTENT */}
-      <div className="p-8">
+      <div className="p-6 sm:p-8">
         {/* Profile Section */}
         {isSafeHttpsUrl(entry.selfieImageUrl) && (
-          <div className="flex items-center gap-4 mb-8 p-3 bg-white/5 rounded-2xl border border-white/10 w-fit pr-8">
-            <div 
-              className="relative cursor-pointer group/selfie flex-shrink-0"
-              onClick={() => window.open(entry.selfieImageUrl, '_blank', 'noopener,noreferrer')}
+          <div
+            className={`flex flex-wrap items-center gap-4 mb-8 p-4 rounded-2xl border w-fit pr-6 ${
+              isDark
+                ? 'bg-[#0f172a] border-[#334155]'
+                : 'bg-[#f8fafc] border-[#cbd5e1]'
+            }`}
+          >
+            <a
+              href={entry.selfieImageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               title="View full-size selfie"
+              className="shrink-0"
             >
               <img
                 src={entry.selfieImageUrl + '?w=200&q=auto&f=auto'}
                 loading="lazy"
                 alt="Owner"
-                style={{
-                  width: 76,
-                  height: 76,
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '2.5px solid rgba(46,196,182,0.6)',
-                  boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
-                }}
+                className={`w-[76px] h-[76px] rounded-full object-cover border-2 ${
+                  isDark ? 'border-[#5eead4]' : 'border-[#0f766e]'
+                }`}
               />
-              {/* Hover visual overlay */}
-              <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover/selfie:opacity-100 transition-opacity duration-200">
-                <Eye size={18} className="text-white" />
-              </div>
-              {/* Permanent view indicator badge */}
-              <div className="absolute -bottom-1 -right-1 bg-teal-500 text-slate-950 p-1 rounded-full shadow-lg border border-slate-950 flex items-center justify-center w-5 h-5">
-                <Eye size={11} className="stroke-[3]" />
-              </div>
-            </div>
-            <div>
-              <div className="font-display font-bold text-white text-xl">
+            </a>
+            <div className="space-y-1">
+              <div
+                className={`font-display font-bold text-xl ${
+                  isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+                }`}
+              >
                 {entry.ownerName}
               </div>
-              <div className="text-sm text-white/50 uppercase tracking-widest mt-1">
-                📍 {entry.city}
+              <div
+                className={`text-[15px] font-medium ${
+                  isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+                }`}
+              >
+                {entry.city} &bull; {formatDate(entry.createdAt)}
               </div>
-              <div className="text-xs text-white/40 uppercase tracking-widest mt-1">
-                🕐 {formatDate(entry.createdAt)}
-              </div>
+              <a
+                href={entry.selfieImageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-1.5 text-[15px] font-bold underline underline-offset-4 ${
+                  isDark ? 'text-[#5eead4] hover:text-[#99f6e4]' : 'text-[#0f766e] hover:text-[#115e59]'
+                }`}
+              >
+                <Eye size={15} /> View Full Selfie
+              </a>
             </div>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 opacity-100">
-        <div className="contents">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* LEFT: OWNER INFO */}
-          <div className="lg:col-span-4 space-y-6">
-            <div className="flex items-center gap-3 text-pak-teal mb-2">
-              <User size={18} />
-              <h4 className="text-xs font-black uppercase tracking-[0.2em]">Owner Information</h4>
+          <div className="lg:col-span-4 space-y-5">
+            <div
+              className={`flex items-center gap-2.5 pb-2 border-b ${
+                isDark
+                  ? 'text-[#5eead4] border-[#334155]'
+                  : 'text-[#0f766e] border-[#cbd5e1]'
+              }`}
+            >
+              <User size={19} />
+              <h4 className="text-[15px] font-bold uppercase tracking-wide">Owner Information</h4>
             </div>
             <div className="space-y-4">
-              <InfoRow label="Full Name" value={entry.ownerName} bold />
-              <InfoRow label="CNIC Number" value={entry.nicNumber || 'Not Provided'} icon={<Hash size={14}/>} />
-              <InfoRow label="Contact No." value={entry.contactNumber} icon={<Phone size={14}/>} link={`tel:${entry.contactNumber}`} />
+              <InfoRow label="Full Name" value={entry.ownerName} bold isDark={isDark} />
+              <InfoRow label="CNIC Number" value={entry.nicNumber || 'Not Provided'} icon={<Hash size={16} />} isDark={isDark} />
+              <InfoRow
+                label="Contact No."
+                value={entry.contactNumber}
+                icon={<Phone size={16} />}
+                link={entry.contactNumber ? `tel:${entry.contactNumber}` : undefined}
+                isDark={isDark}
+              />
               <InfoRow 
                 label="WhatsApp No." 
                 value={entry.whatsappNumber} 
-                icon={<MessageCircle size={14} className="text-[#25D366]"/>} 
-                link={`https://wa.me/${formatWhatsAppNumber(entry.whatsappNumber)}`}
+                icon={<MessageCircle size={16} className={isDark ? 'text-[#4ade80]' : 'text-[#15803d]'} />} 
+                link={entry.whatsappNumber ? `https://wa.me/${formatWhatsAppNumber(entry.whatsappNumber)}` : undefined}
                 linkText="Open Chat"
+                whatsapp
+                isDark={isDark}
               />
-              <InfoRow label="City & Area" value={`${entry.city}`} icon={<MapPin size={14}/>} />
+              <InfoRow label="City & Area" value={`${entry.city}`} icon={<MapPin size={16} />} isDark={isDark} />
             </div>
           </div>
 
           {/* MIDDLE: DEVICE INFO */}
-          <div className="lg:col-span-4 space-y-6 border-x border-white/5 px-0 lg:px-10">
-            <div className="flex items-center gap-3 text-pak-teal mb-2">
-              <Smartphone size={18} />
-              <h4 className="text-xs font-black uppercase tracking-[0.2em]">Device Details</h4>
+          <div
+            className={`lg:col-span-4 space-y-5 lg:border-x lg:px-8 ${
+              isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-2.5 pb-2 border-b ${
+                isDark
+                  ? 'text-[#5eead4] border-[#334155]'
+                  : 'text-[#0f766e] border-[#cbd5e1]'
+              }`}
+            >
+              <Smartphone size={19} />
+              <h4 className="text-[15px] font-bold uppercase tracking-wide">Device Details</h4>
             </div>
             <div className="space-y-4">
-              <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
-                <div className="text-white/40 text-[10px] font-black uppercase tracking-widest mb-1">Make & Model</div>
-                <div className="text-2xl font-black text-white tracking-tighter uppercase">{entry.brand} {entry.model}</div>
-                <div className="text-pak-teal text-xs font-bold mt-1 uppercase tracking-widest">{entry.color || 'No Color Specified'}</div>
+              <div
+                className={`p-4 rounded-2xl border ${
+                  isDark
+                    ? 'bg-[#0f172a] border-[#334155]'
+                    : 'bg-[#f8fafc] border-[#cbd5e1]'
+                }`}
+              >
+                <div
+                  className={`text-[15px] font-semibold mb-1 ${
+                    isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                  }`}
+                >
+                  Make &amp; Model
+                </div>
+                <div
+                  className={`text-2xl font-extrabold tracking-tight ${
+                    isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+                  }`}
+                >
+                  {entry.brand} {entry.model}
+                </div>
+                <div
+                  className={`text-[15px] font-bold mt-1 ${
+                    isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'
+                  }`}
+                >
+                  {entry.color || 'No Color Specified'}
+                </div>
               </div>
-              <InfoRow label="IMEI Number" value={entry.imei} highlight />
-              <InfoRow label="Loss Location" value={entry.lossLocation} />
-              <InfoRow label="Loss Date/Time" value={formatDate(entry.lossDateTime)} />
+              <InfoRow label="IMEI Number" value={entry.imei} highlight isDark={isDark} />
+              <InfoRow label="Loss Location" value={entry.lossLocation} isDark={isDark} />
+              <InfoRow label="Loss Date/Time" value={formatDate(entry.lossDateTime)} isDark={isDark} />
             </div>
           </div>
 
           {/* RIGHT: VISUAL VERIFICATION */}
-          <div className="lg:col-span-4 space-y-6">
-            <div className="flex items-center gap-3 text-pak-teal mb-2">
-              <Eye size={18} />
-              <h4 className="text-xs font-black uppercase tracking-[0.2em]">Visual Evidence</h4>
+          <div className="lg:col-span-4 space-y-5">
+            <div
+              className={`flex items-center gap-2.5 pb-2 border-b ${
+                isDark
+                  ? 'text-[#5eead4] border-[#334155]'
+                  : 'text-[#0f766e] border-[#cbd5e1]'
+              }`}
+            >
+              <Eye size={19} />
+              <h4 className="text-[15px] font-bold uppercase tracking-wide">Visual Evidence</h4>
             </div>
             <div className="grid grid-cols-1 gap-4">
-              <MediaBlock label="ID/Box Proof" src={entry.proofImageUrl} />
+              <MediaBlock label="ID/Box Proof" src={entry.proofImageUrl} isDark={isDark} />
             </div>
             {entry.description && (
-              <div className="pt-4 border-t border-white/5">
-                <div className="text-[10px] font-black uppercase tracking-widest text-white/30 mb-2">Detailed Narrative</div>
-                <p className="text-xs text-white/60 leading-relaxed italic line-clamp-3">"{entry.description}"</p>
+              <div
+                className={`pt-4 border-t ${
+                  isDark ? 'border-[#334155]' : 'border-[#cbd5e1]'
+                }`}
+              >
+                <div
+                  className={`text-[15px] font-semibold mb-1.5 ${
+                    isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+                  }`}
+                >
+                  Detailed Narrative
+                </div>
+                <p
+                  className={`text-[15px] leading-relaxed ${
+                    isDark ? 'text-[#e2e8f0]' : 'text-[#1e293b]'
+                  }`}
+                >
+                  &ldquo;{entry.description}&rdquo;
+                </p>
               </div>
             )}
           </div>
         </div>
       </div>
-    </div>
 
       {/* CARD ACTIONS */}
-      <div className="px-8 py-6 bg-white/[0.03] border-t border-white/5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="text-[10px] font-black uppercase tracking-widest text-white/20">Admin Actions:</span>
-          <div className="flex items-center gap-3">
-            <ActionButton 
-              label="Verify" 
-              icon={<CheckCircle2 size={18}/>} 
-              active={entry.status === 'verified'}
-              color="text-pak-teal" 
-              bg="bg-pak-teal/10 hover:bg-pak-teal hover:text-navy-900"
-              onClick={() => onStatusUpdate(entry.id, 'verified')}
-            />
-            <ActionButton 
-              label="Flag" 
-              icon={<AlertTriangle size={18}/>} 
-              active={entry.status === 'flagged'}
-              color="text-pak-orange" 
-              bg="bg-pak-orange/10 hover:bg-pak-orange hover:text-navy-900"
-              onClick={() => onStatusUpdate(entry.id, 'flagged')}
-            />
-            <ActionButton 
-              label="Edit Details" 
-              icon={<Edit size={18}/>} 
-              active={false}
-              color="text-white" 
-              bg="bg-white/10 hover:bg-white hover:text-black"
-              onClick={onEdit}
-            />
-          </div>
+      <div
+        className={`px-6 sm:px-8 py-5 border-t flex flex-wrap items-center justify-between gap-4 ${
+          isDark
+            ? 'bg-[#0f172a] border-[#334155]'
+            : 'bg-[#f8fafc] border-[#cbd5e1]'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={`text-[15px] font-bold ${
+              isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+            }`}
+          >
+            Actions:
+          </span>
+          <ActionButton 
+            label={entry.status === 'verified' ? 'Verified' : 'Verify'} 
+            icon={<CheckCircle2 size={18} />} 
+            active={entry.status === 'verified'}
+            variant="verify"
+            isDark={isDark}
+            onClick={() => onStatusUpdate(entry.id, 'verified')}
+          />
+          <ActionButton 
+            label={entry.status === 'flagged' ? 'Flagged' : 'Flag'} 
+            icon={<AlertTriangle size={18} />} 
+            active={entry.status === 'flagged'}
+            variant="flag"
+            isDark={isDark}
+            onClick={() => onStatusUpdate(entry.id, 'flagged')}
+          />
+          <ActionButton 
+            label="Edit Details" 
+            icon={<Edit size={18} />} 
+            active={false}
+            variant="edit"
+            isDark={isDark}
+            onClick={onEdit}
+          />
         </div>
         
         <button 
           onClick={onDelete}
-          className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-pak-red/10 text-pak-red hover:bg-pak-red hover:text-white transition-all text-xs font-black uppercase tracking-widest border border-pak-red/20"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-[#ffffff] transition-colors text-[15px] font-bold cursor-pointer"
         >
           <Trash2 size={18} />
           Delete Permanently
@@ -877,12 +1309,32 @@ const AdminEntryCard = ({ entry, idx, onStatusUpdate, onDelete, onEdit, formatDa
   );
 };
 
-const InfoRow = ({ label, value, icon, link, linkText, bold, highlight }: any) => (
-  <div className="group flex flex-col">
-    <span className="text-[10px] font-black uppercase tracking-[0.1em] text-white/30 truncate">{label}</span>
-    <div className="flex items-center gap-3 mt-0.5">
-      {icon && <span className="opacity-50 group-hover:opacity-100 transition-opacity">{icon}</span>}
-      <span className={`${bold ? 'font-black text-lg' : 'font-bold'} ${highlight ? 'text-pak-teal font-mono bg-pak-teal/5 px-2 py-0.5 rounded border border-pak-teal/20' : 'text-white'}`}>
+const InfoRow = ({ label, value, icon, link, linkText, bold, highlight, whatsapp, isDark }: any) => (
+  <div className="flex flex-col gap-0.5">
+    <span
+      className={`text-[15px] font-semibold ${
+        isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+      }`}
+    >
+      {label}
+    </span>
+    <div className="flex flex-wrap items-center gap-2.5">
+      {icon && (
+        <span className={isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'}>
+          {icon}
+        </span>
+      )}
+      <span
+        className={`break-all ${bold ? 'font-bold text-[17px]' : 'font-semibold text-[15px]'} ${
+          highlight
+            ? isDark
+              ? 'text-[#5eead4] font-mono bg-[#112a2e] px-2.5 py-1 rounded-lg border border-[#0f766e]'
+              : 'text-[#0f766e] font-mono bg-[#ccfbf1] px-2.5 py-1 rounded-lg border border-[#0f766e]'
+            : isDark
+              ? 'text-[#f8fafc]'
+              : 'text-[#0f172a]'
+        }`}
+      >
         {value || '---'}
       </span>
       {link && (
@@ -890,59 +1342,78 @@ const InfoRow = ({ label, value, icon, link, linkText, bold, highlight }: any) =
           href={link} 
           target="_blank" 
           rel="noopener noreferrer" 
-          className="p-1.5 rounded-lg bg-white/5 hover:bg-pak-teal/20 text-pak-teal transition-all flex items-center gap-1.5"
+          className={`px-3 py-1 rounded-lg text-[15px] font-bold transition-colors inline-flex items-center gap-1.5 ${
+            whatsapp
+              ? 'bg-[#15803d] hover:bg-[#166534] text-[#ffffff]'
+              : 'bg-[#0f766e] hover:bg-[#115e59] text-[#ffffff]'
+          }`}
         >
-          <ExternalLink size={12} />
-          {linkText && <span className="text-[9px] font-black uppercase tracking-widest">{linkText}</span>}
+          <ExternalLink size={14} />
+          {linkText || 'Open'}
         </a>
       )}
     </div>
   </div>
 );
 
-const MediaBlock = ({ label, src, circular }: any) => {
+const MediaBlock = ({ label, src, circular, isDark }: any) => {
   const isMissing = !isSafeHttpsUrl(src);
   
   return (
     <div className="space-y-3">
-      <div className={`relative aspect-square w-full rounded-2xl border-2 border-white/5 bg-white/5 overflow-hidden group/img ${circular ? 'rounded-full' : ''}`}>
+      <div
+        className={`aspect-square w-full rounded-2xl border overflow-hidden ${
+          isDark
+            ? 'border-[#334155] bg-[#0f172a]'
+            : 'border-[#cbd5e1] bg-[#f8fafc]'
+        } ${circular ? 'rounded-full' : ''}`}
+      >
         {isMissing ? (
-          <div className="w-full h-full flex flex-col items-center justify-center opacity-20 text-center p-4">
-            <Smartphone size={32} />
-            <span className="text-[9px] font-bold uppercase mt-2">No Image</span>
+          <div
+            className={`w-full h-full flex flex-col items-center justify-center text-center p-4 ${
+              isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'
+            }`}
+          >
+            <Smartphone size={36} />
+            <span className="text-[15px] font-semibold mt-2">No Image</span>
           </div>
         ) : (
-          <>
+          <a href={src} target="_blank" rel="noreferrer" className="block w-full h-full">
             <img 
               src={src + (circular ? '?w=400&q=auto' : '?w=800&q=auto')} 
               alt={label} 
-              className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-110" 
+              className="w-full h-full object-cover" 
             />
-            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center gap-4">
-              <a href={src} target="_blank" rel="noreferrer" className="p-3 bg-white/10 rounded-full text-white hover:bg-white/20 transition-all">
-                <Eye size={20} />
-              </a>
-            </div>
-          </>
+          </a>
         )}
       </div>
-      <div className="text-center space-y-2">
-        <span className="text-[9px] font-black uppercase tracking-widest text-white/30">{label}</span>
+      <div className="text-center space-y-2.5">
+        <span
+          className={`block text-[15px] font-semibold ${
+            isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+          }`}
+        >
+          {label}
+        </span>
         {!isMissing && (
           <div className="flex flex-col gap-2">
             <a 
               href={src} 
               target="_blank" 
               rel="noreferrer" 
-              className="bg-pak-teal/10 border border-pak-teal/20 text-pak-teal px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-pak-teal hover:text-navy-900 transition-all flex items-center justify-center gap-2"
+              className="bg-[#0f766e] hover:bg-[#115e59] text-[#ffffff] px-4 py-2.5 rounded-xl text-[15px] font-bold transition-colors flex items-center justify-center gap-2"
             >
-              <Download size={12} /> Download Photo
+              <Download size={16} /> Download Photo
             </a>
             <a 
               href={src} 
               target="_blank" 
               rel="noreferrer" 
-              className="text-white/40 text-[8px] font-bold uppercase hover:text-white transition-all underline underline-offset-4"
+              className={`text-[15px] font-semibold underline underline-offset-4 transition-colors ${
+                isDark
+                  ? 'text-[#5eead4] hover:text-[#99f6e4]'
+                  : 'text-[#0f766e] hover:text-[#115e59]'
+              }`}
             >
               Full Size View
             </a>
@@ -953,36 +1424,100 @@ const MediaBlock = ({ label, src, circular }: any) => {
   );
 };
 
-const StatCard = ({ title, value, icon, color, bg, delay }: any) => (
-  <motion.div 
-    initial={{ opacity: 0, scale: 0.9 }}
-    animate={{ opacity: 1, scale: 1 }}
-    transition={{ delay }}
-    className={`p-6 rounded-[2.5rem] border border-white/5 shadow-2xl relative overflow-hidden group ${bg}`}
-  >
-    <div className={`p-4 rounded-2xl w-fit mb-4 ${color} border border-white/5 bg-black/20 group-hover:scale-110 transition-transform`}>
-      {React.cloneElement(icon, { size: 20 })}
-    </div>
-    <div className="text-4xl font-black text-white mb-1 tracking-tighter tabular-nums">{value}</div>
-    <div className="text-[10px] font-black uppercase tracking-[0.3em] text-white/40">{title}</div>
-    {/* Background Pattern */}
-    <div className="absolute -right-4 -bottom-4 text-white/[0.03] rotate-12 transition-transform group-hover:rotate-0 duration-700">
-      {React.cloneElement(icon, { size: 100 })}
-    </div>
-  </motion.div>
-);
+const StatCard: React.FC<{
+  title: string;
+  value: number;
+  icon: React.ReactElement<{ size?: number }>;
+  variant: 'neutral' | 'pending' | 'verified' | 'flagged';
+  isDark: boolean;
+  delay: number;
+}> = ({ title, value, icon, variant, isDark, delay }) => {
+  const styles = {
+    neutral: isDark
+      ? { card: 'bg-[#1e293b] border-[#334155]', iconBox: 'bg-[#0f172a] border-[#475569] text-[#5eead4]' }
+      : { card: 'bg-[#ffffff] border-[#cbd5e1]', iconBox: 'bg-[#f1f5f9] border-[#cbd5e1] text-[#0f766e]' },
+    pending: isDark
+      ? { card: 'bg-[#1e293b] border-[#d97706]', iconBox: 'bg-[#b45309] border-[#b45309] text-[#ffffff]' }
+      : { card: 'bg-[#ffffff] border-[#f59e0b]', iconBox: 'bg-[#b45309] border-[#b45309] text-[#ffffff]' },
+    verified: isDark
+      ? { card: 'bg-[#1e293b] border-[#15803d]', iconBox: 'bg-[#15803d] border-[#15803d] text-[#ffffff]' }
+      : { card: 'bg-[#ffffff] border-[#86efac]', iconBox: 'bg-[#15803d] border-[#15803d] text-[#ffffff]' },
+    flagged: isDark
+      ? { card: 'bg-[#1e293b] border-[#dc2626]', iconBox: 'bg-[#dc2626] border-[#dc2626] text-[#ffffff]' }
+      : { card: 'bg-[#ffffff] border-[#fca5a5]', iconBox: 'bg-[#dc2626] border-[#dc2626] text-[#ffffff]' },
+  }[variant];
 
-const ActionButton = ({ label, icon, active, color, bg, onClick }: any) => (
-  <button 
-    onClick={onClick}
-    disabled={active}
-    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl transition-all text-[10px] font-black uppercase tracking-[0.15em] border ${
-      active ? 'bg-white/10 text-white/30 border-white/10 cursor-not-allowed scale-95' : `border-transparent ${bg} ${color}`
-    }`}
-  >
-    {icon}
-    {label}
-  </button>
-);
+  return (
+    <motion.div 
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay }}
+      className={`p-6 rounded-3xl border shadow-sm ${styles.card}`}
+    >
+      <div className={`p-3 rounded-2xl w-fit mb-4 border ${styles.iconBox}`}>
+        {React.cloneElement(icon, { size: 22 })}
+      </div>
+      <div
+        className={`text-4xl font-extrabold mb-1 tracking-tight tabular-nums ${
+          isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'
+        }`}
+      >
+        {value}
+      </div>
+      <div
+        className={`text-[15px] font-bold ${
+          isDark ? 'text-[#cbd5e1]' : 'text-[#334155]'
+        }`}
+      >
+        {title}
+      </div>
+    </motion.div>
+  );
+};
+
+const ActionButton = ({
+  label,
+  icon,
+  active,
+  variant,
+  isDark,
+  onClick,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  active: boolean;
+  variant: 'verify' | 'flag' | 'edit';
+  isDark: boolean;
+  onClick: () => void;
+}) => {
+  let cls = '';
+  if (active) {
+    cls =
+      variant === 'verify'
+        ? isDark
+          ? 'bg-[#052e16] text-[#86efac] border-[#22c55e] cursor-default'
+          : 'bg-[#dcfce7] text-[#14532d] border-[#15803d] cursor-default'
+        : isDark
+          ? 'bg-[#450a0a] text-[#fca5a5] border-[#ef4444] cursor-default'
+          : 'bg-[#fee2e2] text-[#991b1b] border-[#dc2626] cursor-default';
+  } else if (variant === 'verify') {
+    cls = 'bg-[#15803d] hover:bg-[#166534] text-[#ffffff] border-[#15803d] cursor-pointer';
+  } else if (variant === 'flag') {
+    cls = 'bg-[#b45309] hover:bg-[#92400e] text-[#ffffff] border-[#b45309] cursor-pointer';
+  } else {
+    cls = 'bg-[#0f766e] hover:bg-[#115e59] text-[#ffffff] border-[#0f766e] cursor-pointer';
+  }
+
+  return (
+    <button 
+      onClick={onClick}
+      disabled={active}
+      className={`flex items-center gap-2 px-5 py-2.5 rounded-xl transition-colors text-[15px] font-bold border ${cls}`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+};
 
 export default AdminPage;
