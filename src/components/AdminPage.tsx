@@ -8,6 +8,7 @@ import {
   where,
   onSnapshot, 
   doc, 
+  deleteDoc,
   updateDoc, 
   orderBy,
   writeBatch,
@@ -84,6 +85,10 @@ const AdminPage: React.FC = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteNotice, setDeleteNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [deleteAlertTarget, setDeleteAlertTarget] = useState<any | null>(null);
+  const [isDeletingAlert, setIsDeletingAlert] = useState(false);
+  const [deleteAlertError, setDeleteAlertError] = useState<string | null>(null);
+  const [shopAlertNotice, setShopAlertNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const entries = publicEntries.map((pub) => ({
     ...pub,
@@ -207,6 +212,70 @@ const AdminPage: React.FC = () => {
       toast.error('Failed to update shop alert.');
     } finally {
       setMarkingAlertId(null);
+    }
+  };
+
+  const openDeleteShopAlertModal = (alert: any) => {
+    if (!isVerifiedAdmin(currentUser)) {
+      const msg = 'Access denied: Only a verified admin can delete shop alerts.';
+      setShopAlertNotice({ type: 'error', message: msg });
+      toast.error(msg);
+      return;
+    }
+    setDeleteAlertTarget(alert);
+    setDeleteAlertError(null);
+  };
+
+  const closeDeleteShopAlertModal = () => {
+    if (isDeletingAlert) return;
+    setDeleteAlertTarget(null);
+    setDeleteAlertError(null);
+  };
+
+  const handleConfirmDeleteShopAlert = async () => {
+    if (!deleteAlertTarget) return;
+    const alert = deleteAlertTarget;
+    const alertId = String(alert.id || '');
+    const shopLabel = alert.shopName || 'Shop Alert';
+    const imeiLabel = alert.imei || 'N/A';
+
+    if (!isVerifiedAdmin(currentUser)) {
+      const msg = 'Access denied: Only a verified admin can delete shop alerts.';
+      setDeleteAlertError(msg);
+      setShopAlertNotice({ type: 'error', message: msg });
+      toast.error(msg);
+      return;
+    }
+
+    if (!alertId) {
+      setDeleteAlertError('Invalid shop alert ID.');
+      return;
+    }
+
+    setIsDeletingAlert(true);
+    setDeleteAlertError(null);
+    setShopAlertNotice(null);
+    const toastId = toast.loading(`Deleting shop alert from ${shopLabel}...`);
+
+    try {
+      await deleteDoc(doc(db, 'shopAlerts', alertId));
+      setShopAlerts((prev) => prev.filter((a) => a.id !== alertId));
+      const successMsg = `Deleted shop alert from ${shopLabel} (IMEI: ${imeiLabel}).`;
+      setDeleteAlertTarget(null);
+      setDeleteAlertError(null);
+      setShopAlertNotice({ type: 'success', message: successMsg });
+      toast.success(successMsg, { id: toastId, duration: 5000 });
+    } catch (err: any) {
+      console.error('Delete shop alert error:', err);
+      const exactError = err?.code
+        ? `${err.code}: ${err.message || String(err)}`
+        : String(err?.message || err);
+      const errMsg = `Failed to delete shop alert from ${shopLabel} (IMEI: ${imeiLabel}): ${exactError}`;
+      setDeleteAlertError(errMsg);
+      setShopAlertNotice({ type: 'error', message: errMsg });
+      toast.error(errMsg, { id: toastId, duration: 8000 });
+    } finally {
+      setIsDeletingAlert(false);
     }
   };
 
@@ -622,6 +691,48 @@ const AdminPage: React.FC = () => {
             </div>
           </div>
 
+          {shopAlertNotice && (
+            <div
+              role="status"
+              className={`rounded-2xl border p-4 flex items-start justify-between gap-4 ${
+                shopAlertNotice.type === 'success'
+                  ? isDark
+                    ? 'bg-[#052e16] border-[#22c55e] text-[#f0fdf4]'
+                    : 'bg-[#f0fdf4] border-[#15803d] text-[#14532d]'
+                  : isDark
+                    ? 'bg-[#2a1517] border-[#ef4444] text-[#fef2f2]'
+                    : 'bg-[#fef2f2] border-[#dc2626] text-[#991b1b]'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                {shopAlertNotice.type === 'success' ? (
+                  <CheckCircle2 className="shrink-0 mt-0.5" size={20} />
+                ) : (
+                  <AlertTriangle className="shrink-0 mt-0.5" size={20} />
+                )}
+                <p className="text-[15px] font-semibold leading-relaxed break-words">
+                  {shopAlertNotice.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShopAlertNotice(null)}
+                aria-label="Dismiss shop alert message"
+                className={`p-1 rounded-lg cursor-pointer shrink-0 transition-colors ${
+                  shopAlertNotice.type === 'success'
+                    ? isDark
+                      ? 'hover:bg-[#14532d]'
+                      : 'hover:bg-[#dcfce7]'
+                    : isDark
+                      ? 'hover:bg-[#450a0a]'
+                      : 'hover:bg-[#fee2e2]'
+                }`}
+              >
+                <X size={20} />
+              </button>
+            </div>
+          )}
+
           {shopAlerts.length === 0 ? (
             <div
               className={`py-10 text-center text-[15px] font-medium ${
@@ -695,31 +806,40 @@ const AdminPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {isPending ? (
+                      <div className="flex flex-wrap items-center gap-3">
+                        {isPending ? (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkShopAlertHandled(alert.id)}
+                            disabled={markingAlertId === alert.id}
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-5 py-2.5 text-[15px] font-bold text-[#ffffff] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-[#475569]"
+                          >
+                            {markingAlertId === alert.id ? (
+                              <Loader2 className="animate-spin" size={16} />
+                            ) : (
+                              <CheckCircle2 size={16} />
+                            )}
+                            Mark handled
+                          </button>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-[15px] font-bold ${
+                              isDark
+                                ? 'border-[#0f766e] bg-[#112a2e] text-[#5eead4]'
+                                : 'border-[#0f766e] bg-[#ccfbf1] text-[#0f766e]'
+                            }`}
+                          >
+                            <CheckCircle2 size={16} /> Handled
+                          </span>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleMarkShopAlertHandled(alert.id)}
-                          disabled={markingAlertId === alert.id}
-                          className="inline-flex items-center gap-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-5 py-2.5 text-[15px] font-bold text-[#ffffff] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-[#475569]"
+                          onClick={() => openDeleteShopAlertModal(alert)}
+                          className="inline-flex items-center gap-2 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] px-5 py-2.5 text-[15px] font-bold text-[#ffffff] transition-colors cursor-pointer"
                         >
-                          {markingAlertId === alert.id ? (
-                            <Loader2 className="animate-spin" size={16} />
-                          ) : (
-                            <CheckCircle2 size={16} />
-                          )}
-                          Mark handled
+                          <Trash2 size={16} /> Delete
                         </button>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-[15px] font-bold ${
-                            isDark
-                              ? 'border-[#0f766e] bg-[#112a2e] text-[#5eead4]'
-                              : 'border-[#0f766e] bg-[#ccfbf1] text-[#0f766e]'
-                          }`}
-                        >
-                          <CheckCircle2 size={16} /> Handled
-                        </span>
-                      )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -1012,6 +1132,20 @@ const AdminPage: React.FC = () => {
             error={deleteError}
             onCancel={closeDeleteModal}
             onConfirm={handleConfirmPermanentDelete}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* SHOP ALERT DELETE CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {deleteAlertTarget && (
+          <DeleteShopAlertModal
+            alert={deleteAlertTarget}
+            isDark={isDark}
+            isDeleting={isDeletingAlert}
+            error={deleteAlertError}
+            onCancel={closeDeleteShopAlertModal}
+            onConfirm={handleConfirmDeleteShopAlert}
           />
         )}
       </AnimatePresence>
@@ -1773,6 +1907,190 @@ const DeleteConfirmModal: React.FC<{
               <Trash2 size={18} />
             )}
             {isDeleting ? 'Deleting...' : 'Permanently Delete'}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isDeleting}
+            className={`px-8 py-3.5 rounded-2xl border font-bold text-[15px] transition-colors cursor-pointer disabled:cursor-not-allowed ${
+              isDark
+                ? 'bg-[#334155] border-[#475569] text-[#f8fafc] hover:bg-[#475569]'
+                : 'bg-[#ffffff] border-[#94a3b8] text-[#0f172a] hover:bg-[#e2e8f0]'
+            }`}
+          >
+            Cancel
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+const DeleteShopAlertModal: React.FC<{
+  alert: any;
+  isDark: boolean;
+  isDeleting: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({ alert, isDark, isDeleting, error, onCancel, onConfirm }) => {
+  const isPending = alert.status === 'pending';
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeleting) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDeleting, onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-alert-modal-title"
+    >
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={() => {
+          if (!isDeleting) onCancel();
+        }}
+        className="absolute inset-0 bg-[#0f172a]/75"
+      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 16 }}
+        className={`relative z-10 w-full max-w-md rounded-3xl border overflow-hidden shadow-2xl ${
+          isDark
+            ? 'bg-[#1e293b] border-[#dc2626] text-[#f8fafc]'
+            : 'bg-[#ffffff] border-[#dc2626] text-[#0f172a]'
+        }`}
+      >
+        <div
+          className={`p-6 border-b flex items-center justify-between gap-4 ${
+            isDark
+              ? 'bg-[#2a1517] border-[#7f1d1d]'
+              : 'bg-[#fef2f2] border-[#fca5a5]'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-[#dc2626] p-2.5 text-[#ffffff]">
+              <Trash2 size={20} />
+            </div>
+            <h2
+              id="delete-alert-modal-title"
+              className={`text-xl font-extrabold ${
+                isDark ? 'text-[#fef2f2]' : 'text-[#991b1b]'
+              }`}
+            >
+              Delete Shop Alert
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isDeleting}
+            aria-label="Close confirmation"
+            className={`p-2 rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed ${
+              isDark
+                ? 'text-[#fca5a5] hover:bg-[#450a0a]'
+                : 'text-[#991b1b] hover:bg-[#fee2e2]'
+            }`}
+          >
+            <X size={22} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div
+            className={`rounded-2xl border p-4 space-y-2 ${
+              isDark
+                ? 'bg-[#0f172a] border-[#334155]'
+                : 'bg-[#f8fafc] border-[#cbd5e1]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`text-[15px] font-semibold ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}>
+                Shop Name
+              </span>
+              <span className={`text-[15px] font-bold ${isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'}`}>
+                {alert.shopName || 'N/A'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`text-[15px] font-semibold ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}>
+                Contact Person
+              </span>
+              <span className={`text-[15px] font-semibold ${isDark ? 'text-[#f8fafc]' : 'text-[#0f172a]'}`}>
+                {alert.contactPerson || 'N/A'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`text-[15px] font-semibold ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}>
+                IMEI
+              </span>
+              <span className={`font-mono text-[15px] font-bold ${isDark ? 'text-[#5eead4]' : 'text-[#0f766e]'}`}>
+                {alert.imei || 'N/A'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`text-[15px] font-semibold ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}>
+                Status
+              </span>
+              <span
+                className={`rounded-full px-3 py-0.5 text-[15px] font-bold border ${
+                  isPending
+                    ? 'bg-[#b45309] text-[#ffffff] border-[#b45309]'
+                    : 'bg-[#0f766e] text-[#ffffff] border-[#0f766e]'
+                }`}
+              >
+                {isPending ? 'PENDING' : 'HANDLED'}
+              </span>
+            </div>
+          </div>
+
+          <p className={`text-[15px] leading-relaxed ${isDark ? 'text-[#e2e8f0]' : 'text-[#334155]'}`}>
+            Are you sure you want to delete this shop alert? Only this{' '}
+            <strong>shopAlerts</strong> document will be deleted; the linked phone report will not be affected.
+          </p>
+
+          {error && (
+            <div
+              role="alert"
+              className={`rounded-xl border p-4 text-[15px] font-semibold leading-relaxed break-words ${
+                isDark
+                  ? 'bg-[#2a1517] border-[#ef4444] text-[#fef2f2]'
+                  : 'bg-[#fef2f2] border-[#dc2626] text-[#991b1b]'
+              }`}
+            >
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div
+          className={`p-6 border-t flex flex-col sm:flex-row gap-3 ${
+            isDark
+              ? 'bg-[#0f172a] border-[#334155]'
+              : 'bg-[#f8fafc] border-[#cbd5e1]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isDeleting}
+            className="flex-1 flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#dc2626] hover:bg-[#b91c1c] text-[#ffffff] text-[15px] font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-[#475569]"
+          >
+            {isDeleting ? (
+              <Loader2 className="animate-spin" size={18} />
+            ) : (
+              <Trash2 size={18} />
+            )}
+            {isDeleting ? 'Deleting...' : 'Delete Alert'}
           </button>
           <button
             type="button"
