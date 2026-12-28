@@ -4,7 +4,7 @@ import { Search, ShieldCheck, AlertCircle, Phone, Smartphone, History, ChevronRi
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
-import { collection, getCountFromServer } from 'firebase/firestore';
+import { collection, getCountFromServer, query, where } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { APK_DOWNLOAD_URL, shouldShowApkDownload } from '../lib/apkDownload';
 
@@ -26,7 +26,7 @@ const Home: React.FC = () => {
     const loadCounts = async () => {
       try {
         const [recoveriesCountSnap, phonesCountSnap] = await Promise.all([
-          getCountFromServer(collection(db, 'recoveries')),
+          getCountFromServer(query(collection(db, 'phones'), where('status', '==', 'recovered'))),
           getCountFromServer(collection(db, 'phones')),
         ]);
         if (!active) return;
