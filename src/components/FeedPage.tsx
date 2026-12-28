@@ -17,6 +17,7 @@ import {
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { isSafeHttpsUrl, isVerifiedAdmin } from '../lib/security';
 import RecoveryModal from './RecoveryModal';
+import GoogleSignInButton from './GoogleSignInButton';
 
 import { formatWhatsAppNumber } from '../constants';
 
@@ -349,14 +350,9 @@ const PhoneCard = memo(({
               <p className={`text-[15px] font-semibold leading-snug ${primaryText}`}>
                 {t('feed_login_prompt')}
               </p>
-              <button
-                type="button"
-                onClick={signInWithGoogle}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-4 py-3 text-[15px] font-bold text-[#ffffff] shadow-sm transition-colors hover:bg-[#115e59]"
-              >
-                <Lock size={16} />
-                Unlock with Google
-              </button>
+              <div className="flex justify-center">
+                <GoogleSignInButton size="large" text="signin_with" shape="pill" width={240} />
+              </div>
             </div>
           )}
 

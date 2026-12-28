@@ -8,10 +8,11 @@ import { db } from '../firebase';
 import { collection, query, limit, getDocs } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { useTheme } from '../context/ThemeContext';
+import GoogleSignInButton from './GoogleSignInButton';
 
 const Header: React.FC = () => {
   const { t, language, setLanguage } = useLanguage();
-  const { currentUser, signInWithGoogle, logout } = useAuth();
+  const { currentUser, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [hasNewReports, setHasNewReports] = useState(false);
@@ -20,6 +21,12 @@ const Header: React.FC = () => {
   const toggleLanguage = () => {
     setLanguage(language === 'en' ? 'ur' : 'en');
   };
+
+  useEffect(() => {
+    if (currentUser) {
+      setIsOpen(false);
+    }
+  }, [currentUser]);
 
   useEffect(() => {
     // Check for new reports since last visit
@@ -141,12 +148,7 @@ const Header: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={signInWithGoogle}
-                className="btn-glass-primary flex items-center gap-2 rounded-full px-5 py-1.5 text-xs font-black uppercase tracking-widest text-white"
-              >
-                {t('auth_login')}
-              </button>
+              <GoogleSignInButton size="medium" text="signin_with" shape="pill" compactError />
             )}
           </div>
         </nav>
@@ -196,7 +198,7 @@ const Header: React.FC = () => {
                 </Link>
               ))}
 
-              <div className="grid grid-cols-3 gap-3 mt-6 pt-6 border-t border-white/5">
+              <div className={`grid gap-3 mt-6 pt-6 border-t border-white/5 ${currentUser ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 <button
                   onClick={() => {
                     toggleLanguage();
@@ -227,15 +229,9 @@ const Header: React.FC = () => {
                     {t('auth_logout')}
                   </button>
                 ) : (
-                  <button
-                    onClick={() => {
-                      signInWithGoogle();
-                      setIsOpen(false);
-                    }}
-                    className="flex items-center justify-center gap-1 sm:gap-2 rounded-xl bg-pak-teal py-3 text-xs font-bold text-slate-100 dark:text-navy-900 cursor-pointer"
-                  >
-                    {t('auth_login')}
-                  </button>
+                  <div className="col-span-2 flex justify-center pt-1">
+                    <GoogleSignInButton size="large" text="signin_with" shape="pill" width={260} />
+                  </div>
                 )}
               </div>
             </div>

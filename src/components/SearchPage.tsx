@@ -13,6 +13,7 @@ import { formatWhatsAppNumber } from '../constants';
 import { isSafeHttpsUrl, isVerifiedAdmin, maskImeiValue } from '../lib/security';
 import RecoveryModal from './RecoveryModal';
 import ShopAlertModal from './ShopAlertModal';
+import GoogleSignInButton from './GoogleSignInButton';
 
 const formatDate = (dateValue: any) => {
   if (!dateValue) return 'N/A';
@@ -206,12 +207,7 @@ const RestrictedResultCard: React.FC<{ result: any; onLogin: () => void; onShopA
               Owner ki zati maloomat (CNIC, address, phone, photos) login ke baad bhi sirf owner aur verified admin ko hi nazar aati hain.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <button
-                onClick={onLogin}
-                className="w-full sm:w-auto px-10 py-4 bg-white text-black rounded-2xl font-black uppercase tracking-widest text-sm hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
-              >
-                Log in with Google
-              </button>
+              <GoogleSignInButton size="large" text="signin_with" shape="pill" width={240} />
               <button
                 onClick={() => navigate('/register')}
                 className="w-full sm:w-auto px-10 py-4 glass text-white rounded-2xl font-black uppercase tracking-widest text-sm hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center gap-2"

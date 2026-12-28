@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import GoogleSignInButton from './GoogleSignInButton';
 import { 
   Smartphone, User, Phone, MapPin, Calendar, ClipboardCheck, 
   Lock, Hash, ShieldCheck, Map, Clock, Info, CheckSquare, Square,
@@ -564,13 +565,9 @@ const Register: React.FC = () => {
           <p className="mt-4 text-white/70 leading-relaxed text-lg">
             {t('auth_guest_prompt')}
           </p>
-          <button
-              onClick={signInWithGoogle}
-              className="btn-glass-primary mt-8 flex items-center gap-3 rounded-2xl px-10 py-5 text-xl font-black uppercase tracking-widest text-white"
-            >
-              <ShieldCheck size={26} />
-              {t('auth_login')}
-            </button>
+          <div className="mt-8 flex justify-center w-full max-w-xs">
+            <GoogleSignInButton size="large" text="signin_with" shape="pill" width={260} />
+          </div>
           <div className="mt-8 w-full rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-left text-xs leading-relaxed text-white/80">
             <p className="font-bold text-amber-300">
               Disclaimer: PakIMEI is a private, free service — not a government, police, PTA, or official CPLC website. It does not track phones. You must still report theft to police or CPLC.

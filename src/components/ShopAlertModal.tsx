@@ -20,6 +20,7 @@ import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { formatWhatsAppNumber } from '../constants';
 import { sendShopAlertEmail } from '../services/emailService';
+import GoogleSignInButton from './GoogleSignInButton';
 
 interface ShopAlertModalProps {
   isOpen: boolean;
@@ -258,13 +259,9 @@ const ShopAlertModal: React.FC<ShopAlertModalProps> = ({
                     Shop alert bhejne ke liye pehle apne verified Google account se login karein. Owner ki zati maloomat aapko nahi dikhayi jayegi.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onRequireLogin}
-                  className="w-full rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black transition-transform hover:scale-[1.02] active:scale-95"
-                >
-                  Log in with Google
-                </button>
+                <div className="flex justify-center">
+                  <GoogleSignInButton size="large" text="signin_with" shape="pill" width={260} />
+                </div>
               </div>
             ) : submitted ? (
               <div className="space-y-6">
